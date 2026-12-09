@@ -73,8 +73,7 @@ The zip is only read as text. Files with PHP tags, paths that leave the theme fo
 
 The header is deployed from the theme repository, and someone keeps "fixing" it in the Site Editor. The next deploy is then ignored.
 
-Lock the header, and its Site Editor and REST saves are refused with a message that says where to change it. The navigation menu the header uses is locked with it. Locks apply on the environments you choose, production by default. On a copy that Staging Guard marks as staging they are off, even when WordPress still says production there.
-
+Lock the header, and the navigation menu it uses is locked with it. On a copy that Staging Guard marks as staging, locks are off even when WordPress still says production there.
 
 * Lock single templates, template parts or the global styles, or everything that comes from the theme, on the Locks tab.
 * A save from the Site Editor or the REST API is refused with a message that says where to change it, and the Site Editor shows a notice when someone opens a locked item, so nobody types for ten minutes first.

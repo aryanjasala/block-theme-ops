@@ -31,17 +31,17 @@ When someone edits a template, template part or the global styles in the Site Ed
 
 ## Features
 
-- **Every Site Editor change** of the active theme (and its parent): templates, template parts and global styles, with the theme file, who saved it and when
-- **Drift status**: theme changed (the file changed after the edit, so the site ignores it), customized, database only, identical
-- **Three-way view**: the theme file at the time of the edit, the theme file now and the database copy, as diffs
-- **Merge a theme update** into a customized template or part: the theme's changes and yours are combined block by block. Changes only one side made merge on their own, a block both sides changed asks you which version to keep, and you see the result rendered before anything is saved. One Undo puts your earlier copy back
-- **In the Site Editor**: open a template or part whose theme file changed since you saved it and a notice says so, with **See what the theme changed**, **Merge** and **Reset**
+- Every Site Editor change of the active theme (and its parent): templates, template parts and global styles, with the theme file, who saved it and when
+- Drift status: theme changed (the file changed after the edit, so the site ignores it), customized, database only, identical
+- Three-way view: the theme file at the time of the edit, the theme file now and the database copy, as diffs
+- Merge a theme update into a customized template or part: the theme's changes and yours are combined block by block. Changes only one side made merge on their own, a block both sides changed asks you which version to keep, and you see the result rendered before anything is saved. One Undo puts your earlier copy back
+- In the Site Editor: open a template or part whose theme file changed since you saved it and a notice says so, with **See what the theme changed**, **Merge** and **Reset**
 - **Reset to theme file** with a backup, and **Undo** for 30 days. **Keep** hides an item until its file changes again. Identical copies reset in bulk
-- **After a theme update**, and once a day for Git or SFTP deploys: an admin notice, a Site Health check and an optional email
-- **Export** a zip laid out like the theme, or open a **GitHub pull request** with the changes as one commit
-- **WP-CLI** for every action, with `wp block-theme-ops check` exiting 1 for CI and deploy scripts, and **abilities** for AI agents on WordPress 6.9+
-- **Import** the zip of another site (staging to production): a preview per item (new, changed, identical or for another theme), a three-way view where this site has its own change, navigation menus mapped by slug, the site address rewritten and missing media listed. One Undo for 30 days
-- **Locks** stop Site Editor and REST saves of chosen templates, template parts or the global styles, and of the navigation menus a locked part uses. They are on in production by default, follow Staging Guard's environment on copies, and say where to change things when the Site Editor opens
+- After a theme update, and once a day for Git or SFTP deploys: an admin notice, a Site Health check and an optional email
+- Export a zip laid out like the theme, or open a **GitHub pull request** with the changes as one commit
+- WP-CLI for every action, with `wp block-theme-ops check` exiting 1 for CI and deploy scripts, and abilities for AI agents on WordPress 6.9+
+- Import the zip of another site (staging to production): a preview per item (new, changed, identical or for another theme), a three-way view where this site has its own change, navigation menus mapped by slug, the site address rewritten and missing media listed. One Undo for 30 days
+- Locks stop Site Editor and REST saves of chosen templates, template parts or the global styles, and of the navigation menus a locked part uses. They are on in production by default, follow Staging Guard's environment on copies, and say where to change things when the Site Editor opens
 
 ## Install
 
