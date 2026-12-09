@@ -47,7 +47,7 @@ final class UnifiedRenderer extends \Text_Diff_Renderer {
 	}
 
 	/**
-	 * Unchanged lines.
+	 * Lines both versions have, each prefixed with a space.
 	 *
 	 * @param string[] $lines Lines.
 	 * @return string
@@ -57,7 +57,7 @@ final class UnifiedRenderer extends \Text_Diff_Renderer {
 	}
 
 	/**
-	 * Added lines.
+	 * Lines only the new version has, each prefixed with +.
 	 *
 	 * @param string[] $lines Lines.
 	 * @return string
@@ -67,7 +67,7 @@ final class UnifiedRenderer extends \Text_Diff_Renderer {
 	}
 
 	/**
-	 * Removed lines.
+	 * Lines only the old version has, each prefixed with -.
 	 *
 	 * @param string[] $lines Lines.
 	 * @return string

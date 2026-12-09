@@ -1,6 +1,6 @@
 # Reference
 
-## How the status is decided
+## Status
 
 Every template, template part and global styles post saved in the Site Editor for the active theme is an item. Customized plugin templates (such as WooCommerce's) and the empty global styles post core creates when the Site Editor opens are left out.
 

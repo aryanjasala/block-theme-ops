@@ -204,7 +204,7 @@ final class DriftPage implements Service {
 		} elseif ( 'locks' === $tab ) {
 			$tabs[] = array(
 				'id'      => 'locks-how',
-				'title'   => __( 'How locks work', 'block-theme-ops' ),
+				'title'   => __( 'Locks', 'block-theme-ops' ),
 				'content' => '<p>' . esc_html__( 'A locked template cannot be saved from the Site Editor or the REST API. The save is refused with a message, and the Site Editor shows a notice when someone opens it. Reset, import and Undo here still work.', 'block-theme-ops' ) . '</p>',
 			);
 			$tabs[] = array(

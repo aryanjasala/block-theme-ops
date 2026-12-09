@@ -110,7 +110,9 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the abilities.
+	 * Registers the abilities: read the drift report and the diff of one item,
+	 * reset to the theme file, preview and merge a theme update, export changes,
+	 * preview and apply an import, undo a change, and read and set the locks.
 	 */
 	public function register_abilities(): void {
 		$permission = static function (): bool {
