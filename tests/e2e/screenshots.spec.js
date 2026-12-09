@@ -2,7 +2,7 @@
 // Run on demand: npm run screenshots
 const { test, expect, wp, wpEval } = require( './utils' );
 const { prepareSite, shot } = require( './utils/media' );
-const { PAGE, installTheme, resetState, installMocks, seedDemo, unseedDemo, editThemeFile } = require( './helpers' );
+const { PAGE, EDITOR_NOTICE, installTheme, resetState, installMocks, seedDemo, unseedDemo, editThemeFile } = require( './helpers' );
 
 test.describe.serial( 'Screenshots', () => {
 	test.use( { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 } );
@@ -95,7 +95,7 @@ test.describe.serial( 'Screenshots', () => {
 	test( '8: the Site Editor says the theme changed a template', async ( { page } ) => {
 		await page.setViewportSize( { width: 1280, height: 720 } );
 		await page.goto( `/wp-admin/site-editor.php?postType=wp_template_part&postId=corner-bakery%2F%2Fheader&canvas=edit` );
-		const notice = page.locator( '.components-notice' ).filter( { hasText: 'The theme changed this since you saved your version' } );
+		const notice = page.locator( EDITOR_NOTICE ).filter( { hasText: 'The theme changed this since you saved your version' } );
 		await expect( notice ).toBeVisible( { timeout: 30_000 } );
 		const guide = page.getByRole( 'dialog', { name: /welcome to the site editor/i } );
 		if ( await guide.isVisible().catch( () => false ) ) {

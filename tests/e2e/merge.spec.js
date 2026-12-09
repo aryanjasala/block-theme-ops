@@ -1,6 +1,6 @@
 // Merging a theme update into a customized template, the Site Editor drift notice, and locks on navigation menus.
 const { test, expect, wp, wpEval, logInAs } = require( './utils' );
-const { THEME, PAGE, installTheme, resetState, themeFile, editThemeFile, customize, report, setAxleEnvironment } = require( './helpers' );
+const { THEME, PAGE, EDITOR_NOTICE, installTheme, resetState, themeFile, editThemeFile, customize, report, setAxleEnvironment } = require( './helpers' );
 
 const HEADER_EDIT = [ 'Fresh bread every morning.', 'Fresh bread and coffee every morning.' ];
 const NAV_DEPLOY = [ '<!-- wp:site-title /-->', '<!-- wp:site-title /-->\n\n\t<!-- wp:navigation {"overlayMenu":"never"} /-->' ];
@@ -143,7 +143,7 @@ test.describe( 'Block Theme Ops merge', () => {
 		editThemeFile( 'parts/header.html', ...NAV_DEPLOY );
 
 		await page.goto( `/wp-admin/site-editor.php?postType=wp_template_part&postId=${ THEME }%2F%2Fheader&canvas=edit` );
-		const notice = page.locator( '.components-notice' ).filter( { hasText: 'The theme changed this since you saved your version' } );
+		const notice = page.locator( EDITOR_NOTICE ).filter( { hasText: 'The theme changed this since you saved your version' } );
 		await expect( notice ).toBeVisible( { timeout: 30_000 } );
 		await expect( notice ).toContainText( '1 change merges on its own, nothing needs your choice.' );
 		const guide = page.getByRole( 'dialog', { name: /welcome to the site editor/i } );
