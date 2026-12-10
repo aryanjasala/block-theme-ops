@@ -4,7 +4,7 @@ Tags: site editor, block theme, templates, theme.json, github
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -165,6 +165,9 @@ Not yet. The Git host sits behind an interface, and another one can be plugged i
 9. Undo for a merge and a reset, in the list under the items.
 
 == Changelog ==
+
+= 1.1.0 =
+* New: wrap long code values on small screens
 
 = 1.0.0 =
 * First release.

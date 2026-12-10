@@ -3,7 +3,7 @@
  * Plugin Name:       Block Theme Ops
  * Plugin URI:        https://github.com/aryanjasala/block-theme-ops
  * Description:       Find Site Editor changes that override your theme files, see the diff, reset them or send them to Git.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Aryan Jasala
@@ -19,7 +19,7 @@ namespace AryanX\Axle\BlockThemeOps;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION     = '1.0.0';
+const VERSION     = '1.1.0';
 const PLUGIN_FILE = __FILE__;
 
 // PSR-4: AryanX\Axle\BlockThemeOps\Foo\Bar lives in src/Foo/Bar.php.
