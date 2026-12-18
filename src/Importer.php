@@ -359,8 +359,8 @@ class Importer {
 	 * Writes the chosen items into the database, keeping a backup of everything it changes.
 	 *
 	 * @param array    $payload From read_zip().
-	 * @param string[] $keys    Item keys to import (`parts/header`, `styles`). Empty means every new or changed item.
-	 * @param array    $options `confirm_theme` to import a zip made for a related theme, `check_caps` to check each post's capability.
+	 * @param string[] $keys    Item keys to import (`parts/header`, `styles`). Empty means every new item and every changed one that this site has not customized.
+	 * @param array    $options `confirm_theme` to import a zip made for a related theme, `check_caps` to check each post's capability, `all` to import the items this site customized too when no keys are given.
 	 * @return array{backup: int, created: string[], updated: string[], notes: array}|\WP_Error
 	 */
 	public function apply( array $payload, array $keys = array(), array $options = array() ) {
@@ -375,16 +375,25 @@ class Importer {
 			return new \WP_Error( 'block_theme_ops_confirm_theme', sprintf( __( 'This zip is for the theme %1$s, not the active theme, %2$s. Confirm that they belong together to import it.', 'block-theme-ops' ), $plan['theme'], $plan['stylesheet'] ) );
 		}
 
+		// With no keys the preview's own default applies: an item the live site changed on its own is left alone unless `all` is set.
+		$all     = ! empty( $options['all'] );
 		$entries = array_values(
 			array_filter(
 				$plan['entries'],
-				static function ( array $entry ) use ( $keys ): bool {
-					return in_array( $entry['status'], array( self::NEW, self::CHANGED ), true ) && ( ! $keys || in_array( $entry['key'], $keys, true ) );
+				static function ( array $entry ) use ( $keys, $all ): bool {
+					if ( ! in_array( $entry['status'], array( self::NEW, self::CHANGED ), true ) ) {
+						return false;
+					}
+					if ( $keys ) {
+						return in_array( $entry['key'], $keys, true );
+					}
+
+					return $all || ! ( self::CHANGED === $entry['status'] && $entry['customized'] );
 				}
 			)
 		);
 		if ( ! $entries ) {
-			return new \WP_Error( 'block_theme_ops_nothing', __( 'There is nothing to import: every chosen item is the same as on this site.', 'block-theme-ops' ) );
+			return new \WP_Error( 'block_theme_ops_nothing', __( 'There is nothing to import: every chosen item is the same as on this site, or has its own change here and was not chosen.', 'block-theme-ops' ) );
 		}
 
 		$check = ! empty( $options['check_caps'] );
