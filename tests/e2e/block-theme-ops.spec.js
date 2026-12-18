@@ -195,7 +195,7 @@ test.describe( 'Block Theme Ops', () => {
 		await expect( notice ).toContainText( '1 item reset to the theme file.' );
 		await expect( notice ).toContainText( 'Not changed:' );
 		await expect( notice.getByRole( 'button', { name: 'Undo' } ) ).toBeVisible();
-		expect( report()[ 'parts/header' ].status ).toBe( 'missing' );
+		expect( report()[ 'templates/wp-custom-template-landing' ].status ).toBe( 'db-only' );
 	} );
 
 	test( 'global styles only drift when the theme changes a value the user changed too', async ( { page, rest } ) => {
