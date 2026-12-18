@@ -21,6 +21,7 @@ use AryanX\Axle\BlockThemeOps\Operations;
 use AryanX\Axle\BlockThemeOps\Service;
 use AryanX\Axle\BlockThemeOps\Settings;
 use AryanX\Axle\BlockThemeOps\Themes;
+use AryanX\Axle\BlockThemeOps\UpdatePreview;
 use const AryanX\Axle\BlockThemeOps\PLUGIN_FILE;
 use const AryanX\Axle\BlockThemeOps\VERSION;
 
@@ -99,19 +100,27 @@ final class DriftPage implements Service {
 	private Merger $merger;
 
 	/**
+	 * Preview of a waiting theme update.
+	 *
+	 * @var UpdatePreview
+	 */
+	private UpdatePreview $updates;
+
+	/**
 	 * Sets up the screen.
 	 *
-	 * @param Drift      $drift      Inventory.
-	 * @param Operations $operations Reset, undo and keep.
-	 * @param Exporter   $exporter   Export.
-	 * @param Backups    $backups    Backups.
-	 * @param Settings   $settings   Settings.
-	 * @param Alerts     $alerts     Pending alerts.
-	 * @param Importer   $importer   Import.
-	 * @param Locks      $locks      Locks.
-	 * @param Merger     $merger     Merges.
+	 * @param Drift         $drift      Inventory.
+	 * @param Operations    $operations Reset, undo and keep.
+	 * @param Exporter      $exporter   Export.
+	 * @param Backups       $backups    Backups.
+	 * @param Settings      $settings   Settings.
+	 * @param Alerts        $alerts     Pending alerts.
+	 * @param Importer      $importer   Import.
+	 * @param Locks         $locks      Locks.
+	 * @param Merger        $merger     Merges.
+	 * @param UpdatePreview $updates Preview of a waiting theme update.
 	 */
-	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Settings $settings, Alerts $alerts, Importer $importer, Locks $locks, Merger $merger ) {
+	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Settings $settings, Alerts $alerts, Importer $importer, Locks $locks, Merger $merger, UpdatePreview $updates ) {
 		$this->drift      = $drift;
 		$this->operations = $operations;
 		$this->exporter   = $exporter;
@@ -121,6 +130,7 @@ final class DriftPage implements Service {
 		$this->importer   = $importer;
 		$this->locks      = $locks;
 		$this->merger     = $merger;
+		$this->updates    = $updates;
 	}
 
 	/**
@@ -291,6 +301,7 @@ final class DriftPage implements Service {
 		$item_id = isset( $_GET['item'] ) ? absint( wp_unslash( $_GET['item'] ) ) : 0;
 		$review  = isset( $_GET['review'] ) ? sanitize_key( wp_unslash( $_GET['review'] ) ) : '';
 		$merge   = ! empty( $_GET['merge'] );
+		$theme   = isset( $_GET['theme'] ) ? sanitize_text_field( wp_unslash( $_GET['theme'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		// Backups used to be a tab. Old links land on the list, where Undo is now.
@@ -315,6 +326,8 @@ final class DriftPage implements Service {
 				$this->render_import( $review );
 			} elseif ( 'locks' === $tab ) {
 				$this->render_locks();
+			} elseif ( 'update' === $tab ) {
+				$this->render_update( $theme );
 			} else {
 				$this->render_list();
 				$this->render_undo();
@@ -336,6 +349,10 @@ final class DriftPage implements Service {
 			'locks'    => __( 'Locks', 'block-theme-ops' ),
 			'settings' => __( 'Settings', 'block-theme-ops' ),
 		);
+		if ( 'update' === $current || $this->updates->updates() ) {
+			// Only when WordPress has a theme update waiting, or someone is already there.
+			$tabs = array_slice( $tabs, 0, 1, true ) + array( 'update' => __( 'Theme update', 'block-theme-ops' ) ) + array_slice( $tabs, 1, null, true );
+		}
 
 		echo '<nav class="nav-tab-wrapper bto-tabs" aria-label="' . esc_attr__( 'Block Theme Ops sections', 'block-theme-ops' ) . '">';
 		foreach ( $tabs as $tab => $label ) {
@@ -1343,6 +1360,115 @@ final class DriftPage implements Service {
 	}
 
 	/**
+	 * Prints the preview of a waiting theme update.
+	 *
+	 * @param string $selected Theme folder name that was previewed last.
+	 */
+	private function render_update( string $selected ): void {
+		$updates = $this->updates->updates();
+		?>
+		<p class="axle-intro bto-intro"><?php esc_html_e( 'See what a theme update would hide before you press Update. Block Theme Ops reads the template files in the update package, without installing it, and compares them with the changes saved in the Site Editor, the way Merge does.', 'block-theme-ops' ); ?></p>
+		<?php if ( ! $updates ) : ?>
+			<div class="axle-empty bto-empty">
+				<p><strong><?php esc_html_e( 'No theme update is waiting.', 'block-theme-ops' ); ?></strong></p>
+				<p><?php esc_html_e( 'When WordPress finds an update for the active theme or its parent, you can preview it here first.', 'block-theme-ops' ); ?></p>
+				<?php if ( current_user_can( 'update_themes' ) ) : ?>
+					<p><a class="button" href="<?php echo esc_url( admin_url( 'update-core.php' ) ); ?>"><?php esc_html_e( 'Check for updates', 'block-theme-ops' ); ?></a></p>
+				<?php endif; ?>
+			</div>
+			<?php
+			return;
+		endif;
+
+		foreach ( $updates as $slug => $update ) :
+			$result = '' !== $update['new_version'] ? $this->updates->cached( (string) $slug, $update['new_version'] ) : null;
+			?>
+			<section class="axle-card bto-update">
+				<h2 class="axle-card__title">
+					<?php
+					/* translators: 1: theme name, 2: installed version, 3: new version. */
+					echo esc_html( sprintf( __( '%1$s %2$s to %3$s', 'block-theme-ops' ), $update['name'], $update['version'], $update['new_version'] ) );
+					?>
+				</h2>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="bto-form" data-bto-busy="<?php esc_attr_e( 'Reading the update package.', 'block-theme-ops' ); ?>">
+					<?php $this->hidden( 'update_preview', 0, array( 'theme' => (string) $slug ) ); ?>
+					<p class="description"><?php esc_html_e( 'This downloads the update package into the temporary folder and deletes it again. Nothing is installed.', 'block-theme-ops' ); ?></p>
+					<p>
+						<button type="submit" class="button<?php echo $result ? '' : ' button-primary'; ?>">
+							<?php echo esc_html( $result ? __( 'Preview again', 'block-theme-ops' ) : __( 'Preview what it would hide', 'block-theme-ops' ) ); ?>
+						</button>
+						<?php if ( current_user_can( 'update_themes' ) ) : ?>
+							<a class="button" href="<?php echo esc_url( admin_url( 'update-core.php' ) ); ?>"><?php esc_html_e( 'Go to Updates', 'block-theme-ops' ); ?></a>
+						<?php endif; ?>
+					</p>
+				</form>
+				<?php
+				if ( $result ) {
+					$this->render_update_rows( $result );
+				} elseif ( (string) $slug === $selected ) {
+					echo '<p class="axle-muted">' . esc_html__( 'The preview has expired. Preview again.', 'block-theme-ops' ) . '</p>';
+				}
+				?>
+			</section>
+			<?php
+		endforeach;
+	}
+
+	/**
+	 * Prints the rows of an update preview, for the items the person may edit.
+	 *
+	 * @param array $result From UpdatePreview::preview().
+	 */
+	private function render_update_rows( array $result ): void {
+		$rows = array_values(
+			array_filter(
+				$result['rows'],
+				static function ( array $row ): bool {
+					// Never name an item the person cannot edit.
+					return current_user_can( 'edit_post', (int) $row['id'] );
+				}
+			)
+		);
+		?>
+		<p class="bto-update-summary">
+			<?php
+			echo esc_html(
+				sprintf(
+					/* translators: 1: number of items the update changes, 2: number of items it leaves alone. */
+					__( '%1$d of your Site Editor changes are affected. The update leaves %2$d alone.', 'block-theme-ops' ),
+					count( $rows ),
+					(int) $result['unchanged']
+				)
+			);
+			?>
+		</p>
+		<?php if ( ! $rows ) : ?>
+			<p class="axle-muted"><?php esc_html_e( 'Nothing the update changes is hidden by a Site Editor change.', 'block-theme-ops' ); ?></p>
+			<?php return; ?>
+		<?php endif; ?>
+		<table class="widefat striped bto-table bto-update-table">
+			<thead>
+				<tr>
+					<th scope="col"><?php esc_html_e( 'Item', 'block-theme-ops' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'What the update does', 'block-theme-ops' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Detail', 'block-theme-ops' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $rows as $row ) : ?>
+					<tr>
+						<td><a href="<?php echo esc_url( self::url( array( 'item' => (int) $row['id'] ) ) ); ?>"><?php echo esc_html( (string) $row['title'] ); ?></a></td>
+						<td><span class="axle-badge axle-badge--<?php echo esc_attr( UpdatePreview::tone( (string) $row['outcome'] ) ); ?>"><?php echo esc_html( UpdatePreview::label( (string) $row['outcome'] ) ); ?></span></td>
+						<td><?php echo esc_html( UpdatePreview::explain( $row ) ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<p class="description"><?php esc_html_e( 'After the update, open an item and choose Merge, or reset it to take the theme file as it is. Each one has an Undo.', 'block-theme-ops' ); ?></p>
+		<?php
+	}
+
+	/**
 	 * Prints the Locks tab.
 	 */
 	private function render_locks(): void {
@@ -1597,6 +1723,9 @@ final class DriftPage implements Service {
 				$this->importer->forget( $token );
 				$this->done( 'success', __( 'Upload discarded. Nothing was changed.', 'block-theme-ops' ), array( 'tab' => 'import' ) );
 				break;
+			case 'update_preview':
+				$this->handle_update_preview();
+				break;
 			case 'save_locks':
 				$this->handle_locks();
 				break;
@@ -1837,6 +1966,27 @@ final class DriftPage implements Service {
 
 		$token = $this->importer->stash( $payload );
 		$this->done( 'success', __( 'Zip read. Nothing has changed yet: choose what to import.', 'block-theme-ops' ), array_merge( $back, array( 'review' => $token ) ) );
+	}
+
+	/**
+	 * Downloads a waiting update package and works out what it would hide.
+	 */
+	private function handle_update_preview(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Checked in handle().
+		$theme = isset( $_POST['theme'] ) ? sanitize_text_field( wp_unslash( $_POST['theme'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		$back = array(
+			'tab'   => 'update',
+			'theme' => $theme,
+		);
+
+		$result = $this->updates->preview( $theme );
+		if ( is_wp_error( $result ) ) {
+			$this->done( 'error', $result->get_error_message(), $back );
+			return;
+		}
+
+		$this->done( 'success', __( 'Update read. Nothing was installed or changed.', 'block-theme-ops' ), $back );
 	}
 
 	/**
