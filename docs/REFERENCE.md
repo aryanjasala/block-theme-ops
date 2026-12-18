@@ -57,6 +57,22 @@ Applying takes one backup (kind `merge`) and writes the merged markup. The snaps
 
 In the Site Editor, opening such a template or part shows a notice with **See what the theme changed** (the theme's own diff, in a dialog), **Merge** and **Reset**. The notice reads `GET /wp-json/block-theme-ops/v1/drift?type=wp_template_part&slug=header`, which answers only people who can edit that post, and says `drifted: false` to everyone else.
 
+## Preview a theme update
+
+When WordPress has an update waiting for the active theme or its parent, a **Theme update** tab appears. **Preview what it would hide** downloads the update package (the address WordPress already holds for it) into the temporary folder, reads only `templates/*.html`, `parts/*.html` and `theme.json` from it, deletes the download, and compares them with each Site Editor change the way Merge does. Nothing is installed or changed. It is the same on the command line (`wp block-theme-ops preview-update`) and as the read-only `block-theme-ops/preview-theme-update` ability.
+
+Per item the result is one of:
+
+| Result | Meaning |
+| --- | --- |
+| Merges cleanly | The update changes the file. The site would keep ignoring it, but a merge has no conflicts |
+| Needs your choice | Both the update and your copy changed the same block |
+| Hidden, cannot merge | There is no copy from the time of your edit, so the sides cannot be told apart |
+| Your value wins / Comes through | Global styles: the update changes a value you changed too, or only values you left alone |
+| File removed | The update takes the file out of the theme. Your copy keeps being used |
+
+Items the update leaves alone are only counted. Only items the person may edit are named. Zip files, paths and sizes are checked as for an import, and the download needs the zip extension. Some themes need a licence before WordPress gets a package address: those cannot be previewed.
+
 ## Checks and alerts
 
 The theme files are checked right after WordPress updates or replaces the active theme or its parent (`upgrader_process_complete`; on a network, every other site that uses the updated theme is asked to check within a minute), once a day by WP-Cron for deploys that bypass WordPress, and on `wp block-theme-ops check`. Items that went `theme-changed` since the last check, and are not kept, raise:
@@ -123,6 +139,13 @@ Locks stop Site Editor saves of templates that are deployed from your theme repo
 | `block_theme_ops_status` | filter | `( string $status, array $item )`. Change one item's status. `db-only` is only allowed for items without a file, and the other statuses only for items with one |
 | `block_theme_ops_network_check_limit` | filter | `( int $limit )`. On a network, how many sites a theme update asks to check right away. Default 200, kept between 0 and 5000. 0 turns it off |
 | `block_theme_ops_check_after_update` cron event | One check on a site after a network theme update |
+| `block_theme_ops_update_preview_updates` | filter | `( array $updates )`. The theme updates that can be previewed, theme folder to `theme`, `name`, `version`, `new_version` and `package`. Default what WordPress knows for the active theme and its parent |
+| `block_theme_ops_update_preview_package` | filter | `( string $package, string $theme, array $update )`. The address the package is downloaded from |
+| `block_theme_ops_update_preview_timeout` | filter | `( int $seconds, string $theme )`. How long to wait for the download. Default 60, kept between 10 and 300 |
+| `block_theme_ops_update_preview_max_size` | filter | `( int $bytes, string $theme )`. Largest package read. Default 64 MiB, kept between 1 MiB and 512 MiB |
+| `block_theme_ops_update_preview_ttl` | filter | `( int $seconds )`. How long a preview is kept. Default 30 minutes, kept between 1 minute and a day |
+| `block_theme_ops_update_preview_rows` | filter | `( array[] $rows, string $theme )`. The rows of a preview: `key`, `id`, `title`, `type`, `outcome`, `conflicts`, `applied` |
+| `block_theme_ops_update_previewed` | action | `( array $result )`. A theme update was previewed. `rows` and `unchanged` |
 | `block_theme_ops_check_schedule` | filter | `( string $recurrence )`. How often the scheduled check runs. Default `daily`. Must be a schedule from `wp_get_schedules()` |
 | `block_theme_ops_notify_recipients` | filter | `( string[] $emails, array[] $items )`. Who gets the email. Default the site admin email |
 | `block_theme_ops_notify_email` | filter | `( array $email, array[] $items )`. `to`, `subject`, `message` and `headers` before `wp_mail()`. An empty subject or message sends nothing |
@@ -223,6 +246,7 @@ On WordPress 6.9 and later, Block Theme Ops registers [abilities](https://develo
 | `block-theme-ops/get-drift-report` | Read-only. Every item with its status, and the counts. Input: `status`, `include_kept` |
 | `block-theme-ops/get-item-diff` | Read-only. The three versions of one `item` and unified diffs: `reset` (file now to database), `theme_changes` (snapshot to file now) and `customization` (snapshot to database) |
 | `block-theme-ops/preview-merge` | Read-only. For one `item` whose theme file changed after it was customized: the changes that merge on their own, the conflicts that need a choice (pass `choices`, conflict ID to `ours` or `theirs`) and the merged markup. Changes nothing |
+| `block-theme-ops/preview-theme-update` | Read-only. For the active theme or its parent, when an update is waiting: downloads the package into the temporary folder, reads its templates, parts and theme.json, and says for each Site Editor change you may edit whether the update merges cleanly, needs choices or cannot merge. Installs nothing |
 | `block-theme-ops/merge-theme-update` | Destructive. Saves that merge after a backup. Every conflict needs a choice in `choices`. Returns the backup ID and when the undo window ends |
 | `block-theme-ops/export-changes` | Read-only. The theme files for `items`, by path. Default: every item that is not identical |
 | `block-theme-ops/reset-to-theme` | Destructive. Resets one `item`, or every identical one with `identical: true`, keeping backups. Returns the backup IDs and when the undo window ends |
@@ -242,6 +266,7 @@ wp block-theme-ops diff <item> [--against=file|theme|snapshot]
 wp block-theme-ops reset <item>... [--yes]
 wp block-theme-ops reset --identical [--yes]
 wp block-theme-ops merge <item> [--dry-run] [--ours=<ids>] [--theirs=<ids>] [--all-ours] [--all-theirs] [--yes]
+wp block-theme-ops preview-update [<theme>] [--format=table|csv|json|yaml|count]
 wp block-theme-ops undo <backup>
 wp block-theme-ops import <zip> [--dry-run] [--only=<items>] [--all] [--confirm-theme] [--yes] [--format=table|csv|json|yaml|count]
 wp block-theme-ops locks [--format=table|csv|json|yaml|count]
