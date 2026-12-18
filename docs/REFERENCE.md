@@ -59,7 +59,7 @@ In the Site Editor, opening such a template or part shows a notice with **See wh
 
 ## Checks and alerts
 
-The theme files are checked right after WordPress updates or replaces the active theme or its parent (`upgrader_process_complete`), once a day by WP-Cron for deploys that bypass WordPress, and on `wp block-theme-ops check`. Items that went `theme-changed` since the last check, and are not kept, raise:
+The theme files are checked right after WordPress updates or replaces the active theme or its parent (`upgrader_process_complete`; on a network, every other site that uses the updated theme is asked to check within a minute), once a day by WP-Cron for deploys that bypass WordPress, and on `wp block-theme-ops check`. Items that went `theme-changed` since the last check, and are not kept, raise:
 
 - a notice for everyone with the capability on the Dashboard, Themes, Site Editor and Updates screens (`block_theme_ops_notice_screens`), and a count on the Block Theme Ops menu, until they are reset, kept or dismissed
 - a Site Health recommendation
@@ -121,6 +121,8 @@ Locks stop Site Editor saves of templates that are deployed from your theme repo
 | `block_theme_ops_capability` | filter | `( string $capability )`. Who may use Block Theme Ops and the abilities. Default `edit_theme_options` |
 | `block_theme_ops_post_types` | filter | `( string[] $post_types )`. Tracked types. Default `wp_template`, `wp_template_part`, `wp_global_styles`. Other types are dropped |
 | `block_theme_ops_status` | filter | `( string $status, array $item )`. Change one item's status. `db-only` is only allowed for items without a file, and the other statuses only for items with one |
+| `block_theme_ops_network_check_limit` | filter | `( int $limit )`. On a network, how many sites a theme update asks to check right away. Default 200, kept between 0 and 5000. 0 turns it off |
+| `block_theme_ops_check_after_update` cron event | One check on a site after a network theme update |
 | `block_theme_ops_check_schedule` | filter | `( string $recurrence )`. How often the scheduled check runs. Default `daily`. Must be a schedule from `wp_get_schedules()` |
 | `block_theme_ops_notify_recipients` | filter | `( string[] $emails, array[] $items )`. Who gets the email. Default the site admin email |
 | `block_theme_ops_notify_email` | filter | `( array $email, array[] $items )`. `to`, `subject`, `message` and `headers` before `wp_mail()`. An empty subject or message sends nothing |
