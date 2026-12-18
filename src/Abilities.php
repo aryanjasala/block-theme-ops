@@ -62,22 +62,31 @@ final class Abilities implements Service {
 	private Merger $merger;
 
 	/**
+	 * Preview of a waiting theme update.
+	 *
+	 * @var UpdatePreview
+	 */
+	private UpdatePreview $updates;
+
+	/**
 	 * Sets up the abilities.
 	 *
-	 * @param Drift      $drift      Inventory.
-	 * @param Operations $operations Reset, undo and keep.
-	 * @param Exporter   $exporter   Export.
-	 * @param Importer   $importer   Import.
-	 * @param Locks      $locks      Locks.
-	 * @param Merger     $merger     Merges.
+	 * @param Drift         $drift      Inventory.
+	 * @param Operations    $operations Reset, undo and keep.
+	 * @param Exporter      $exporter   Export.
+	 * @param Importer      $importer   Import.
+	 * @param Locks         $locks      Locks.
+	 * @param Merger        $merger     Merges.
+	 * @param UpdatePreview $updates Preview of a waiting theme update.
 	 */
-	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Importer $importer, Locks $locks, Merger $merger ) {
+	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Importer $importer, Locks $locks, Merger $merger, UpdatePreview $updates ) {
 		$this->drift      = $drift;
 		$this->operations = $operations;
 		$this->exporter   = $exporter;
 		$this->importer   = $importer;
 		$this->locks      = $locks;
 		$this->merger     = $merger;
+		$this->updates    = $updates;
 	}
 
 	/**
@@ -517,6 +526,41 @@ final class Abilities implements Service {
 		);
 
 		$this->ability(
+			'preview-theme-update',
+			__( 'Preview a waiting theme update', 'block-theme-ops' ),
+			__( 'For the active theme or its parent, when WordPress has an update waiting: reads the template files in the update package without installing it, and says for each Site Editor change whether the update would be hidden by it, whether a merge would run clean or ask for choices. Downloads the package into the temporary folder and deletes it. Changes nothing on the site.', 'block-theme-ops' ),
+			array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'theme' => array(
+						'type'        => 'string',
+						'description' => __( 'Theme folder name. Default: the first waiting update of the active theme or its parent.', 'block-theme-ops' ),
+					),
+				),
+				'additionalProperties' => false,
+				'default'              => array(),
+			),
+			array(
+				'type'       => 'object',
+				'properties' => array(
+					'theme'       => array( 'type' => 'string' ),
+					'new_version' => array( 'type' => 'string' ),
+					'unchanged'   => array( 'type' => 'integer' ),
+					'rows'        => array(
+						'type'  => 'array',
+						'items' => array( 'type' => 'object' ),
+					),
+				),
+			),
+			array( $this, 'preview_theme_update' ),
+			$permission,
+			array(
+				'readonly'   => true,
+				'idempotent' => true,
+			)
+		);
+
+		$this->ability(
 			'get-locks',
 			__( 'Get the locks', 'block-theme-ops' ),
 			__( 'Lists which templates, template parts and global styles are locked against Site Editor saves, and whether the locks are enforced on this environment.', 'block-theme-ops' ),
@@ -595,6 +639,40 @@ final class Abilities implements Service {
 			'theme'  => $this->drift->themes()->stylesheet(),
 			'counts' => $this->drift->counts(),
 			'items'  => array_map( array( self::class, 'public_item' ), array_values( array_filter( $this->drift->items( $args ), array( self::class, 'can_touch' ) ) ) ),
+		);
+	}
+
+	/**
+	 * Ability: what a waiting theme update would hide.
+	 *
+	 * @param array|null $input Ability input.
+	 * @return array|\WP_Error
+	 */
+	public function preview_theme_update( $input = null ) {
+		$updates = $this->updates->updates();
+		if ( ! $updates ) {
+			return new \WP_Error( 'block_theme_ops_no_update', __( 'There is no update waiting for the active theme or its parent.', 'block-theme-ops' ) );
+		}
+
+		$theme  = (string) ( ( (array) $input )['theme'] ?? '' );
+		$result = $this->updates->preview( '' !== $theme ? $theme : (string) array_key_first( $updates ) );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return array(
+			'theme'       => $result['theme'],
+			'new_version' => $result['new_version'],
+			'unchanged'   => $result['unchanged'],
+			// Only items the user may edit: never name an item that is not theirs.
+			'rows'        => array_values(
+				array_filter(
+					$result['rows'],
+					static function ( array $row ): bool {
+						return current_user_can( 'edit_post', (int) $row['id'] );
+					}
+				)
+			),
 		);
 	}
 

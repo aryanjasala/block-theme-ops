@@ -20,6 +20,7 @@ use AryanX\Axle\BlockThemeOps\Operations;
 use AryanX\Axle\BlockThemeOps\Settings;
 use AryanX\Axle\BlockThemeOps\Snapshots;
 use AryanX\Axle\BlockThemeOps\Themes;
+use AryanX\Axle\BlockThemeOps\UpdatePreview;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
@@ -40,7 +41,7 @@ final class AbilitiesTest extends PluginTestCase {
 		$settings = new Settings();
 		$importer = new Importer( $drift, new Backups(), new Alerts() );
 
-		return new Abilities( $drift, new Operations( $drift, new Backups(), new Snapshots( $themes ), new Alerts(), $importer ), new Exporter( $drift, $settings ), $importer, new Locks( $themes, $settings ), new Merger( $drift, new Backups(), new Snapshots( $themes ), new Alerts() ) );
+		return new Abilities( $drift, new Operations( $drift, new Backups(), new Snapshots( $themes ), new Alerts(), $importer ), new Exporter( $drift, $settings ), $importer, new Locks( $themes, $settings ), new Merger( $drift, new Backups(), new Snapshots( $themes ), new Alerts() ), new UpdatePreview( $drift ) );
 	}
 
 	public function test_every_ability_has_the_right_annotations(): void {
@@ -62,6 +63,7 @@ final class AbilitiesTest extends PluginTestCase {
 				'block-theme-ops/preview-import',
 				'block-theme-ops/apply-import',
 				'block-theme-ops/undo-change',
+				'block-theme-ops/preview-theme-update',
 				'block-theme-ops/get-locks',
 				'block-theme-ops/set-locks',
 			),
