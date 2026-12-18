@@ -380,6 +380,18 @@ test.describe( 'Block Theme Ops import and locks', () => {
 		expect( wp( 'post', 'list', '--post_type=wp_template_part', '--field=post_content' ) ).toContain( 'and coffee' );
 	} );
 
+	test( 'a locked item is also refused when PHP saves it, and this plugin still can', async ( { rest } ) => {
+		const id = await customize( rest, 'template-parts', 'header', stagingHeader() );
+		wp( 'block-theme-ops', 'lock', 'parts/header', `--environments=${ ALL_ENVIRONMENTS }` );
+
+		const out = wpEval( `echo (int) wp_update_post( array( 'ID' => ${ id }, 'post_content' => '<!-- wp:paragraph --><p>Sneaky</p><!-- /wp:paragraph -->' ) );` );
+		expect( out.trim() ).toBe( '0' );
+		expect( wp( 'post', 'get', String( id ), '--field=post_content' ) ).toContain( 'and coffee' );
+
+		wp( 'block-theme-ops', 'reset', 'parts/header', '--yes' );
+		expect( wp( 'post', 'list', '--post_type=wp_template_part', '--format=count' ) ).toBe( '0' );
+	} );
+
 	test( 'reset, import and Undo still work on locked items', async ( { page, rest } ) => {
 		const id = await customize( rest, 'template-parts', 'header', stagingHeader() );
 		const zip = putZip( await downloadZip( page ) );

@@ -163,6 +163,36 @@ final class LocksTest extends PluginTestCase {
 		$locks->set_items( array( 'parts/header' ), true );
 	}
 
+	public function test_a_write_from_php_of_a_locked_item_is_refused_unless_it_is_this_plugins_own(): void {
+		$locks   = $this->locks( array( 'items' => array( 'parts/header' ) ) );
+		$header  = array( 'ID' => 0, 'post_type' => Themes::TEMPLATE_PART, 'post_name' => 'header', 'tax_input' => array( 'wp_theme' => 'corner-bakery' ) ); // phpcs:ignore
+		$footer  = array( 'ID' => 0, 'post_type' => Themes::TEMPLATE_PART, 'post_name' => 'footer', 'tax_input' => array( 'wp_theme' => 'corner-bakery' ) ); // phpcs:ignore
+		$other   = array( 'ID' => 0, 'post_type' => Themes::TEMPLATE_PART, 'post_name' => 'header', 'tax_input' => array( 'wp_theme' => 'another-theme' ) ); // phpcs:ignore
+		$a_post  = array( 'ID' => 0, 'post_type' => 'post', 'post_name' => 'header' ); // phpcs:ignore
+
+		Actions\expectDone( 'block_theme_ops_write_blocked' )->once()->with( 'parts/header', $header );
+
+		$this->assertTrue( $locks->check_write( false, $header ), 'The write is refused.' );
+		$this->assertFalse( $locks->check_write( false, $footer ), 'An item that is not locked.' );
+		$this->assertFalse( $locks->check_write( false, $other ), 'Another theme.' );
+		$this->assertFalse( $locks->check_write( false, $a_post ), 'Another post type.' );
+		$this->assertTrue( $locks->check_write( true, $a_post ), 'An earlier refusal stays.' );
+
+		$allowed = Locks::internal( fn() => $locks->check_write( false, $header ) );
+		$this->assertFalse( $allowed, 'This plugin writes with the locks set aside.' );
+	}
+
+	public function test_the_php_write_guard_has_a_filter_and_waits_for_the_environment(): void {
+		$locks  = $this->locks( array( 'items' => array( 'parts/header' ), 'environments' => array( 'staging' ) ) ); // phpcs:ignore
+		$header = array( 'ID' => 0, 'post_type' => Themes::TEMPLATE_PART, 'post_name' => 'header' ); // phpcs:ignore
+
+		$this->assertFalse( $locks->check_write( false, $header ), 'Production is not enforced here.' );
+
+		Functions\when( 'wp_get_environment_type' )->justReturn( 'staging' );
+		Filters\expectApplied( 'block_theme_ops_lock_refuse_write' )->once()->andReturn( false );
+		$this->assertFalse( $locks->check_write( false, $header ), 'The filter lets a trusted write through.' );
+	}
+
 	public function test_a_save_of_a_locked_template_through_rest_is_refused_with_the_message_and_link(): void {
 		$locks = $this->locks( array( 'items' => array( 'parts/header' ) ) );
 		$this->options[ Settings::OPTION ] = array( 'repo' => 'acme/site' );
