@@ -448,6 +448,30 @@ final class ImporterTest extends PluginTestCase {
 		$this->assertSame( $this->block( 'Local edit' ), $this->posts[7]->post_content );
 	}
 
+	public function test_apply_with_no_keys_leaves_items_customized_here_alone_unless_all_is_set(): void {
+		$importer = $this->importer();
+		$payload  = $this->payload();
+		\WP_Query::$queue = array_merge( \WP_Query::$queue, \WP_Query::$queue );
+
+		$result = $importer->apply( $payload );
+
+		$this->assertSame( array( 'parts/footer' ), $result['created'] );
+		$this->assertSame( array(), $result['updated'], 'The header has its own change on this site.' );
+		$this->assertSame( $this->block( 'Local edit' ), $this->posts[7]->post_content );
+
+	}
+
+	public function test_apply_with_all_also_writes_items_customized_here(): void {
+		$importer = $this->importer();
+		$payload  = $this->payload();
+		\WP_Query::$queue = array_merge( \WP_Query::$queue, \WP_Query::$queue );
+
+		$result = $importer->apply( $payload, array(), array( 'all' => true ) );
+
+		$this->assertSame( array( 'parts/header' ), $result['updated'] );
+		$this->assertSame( $this->block( 'Staging edit' ), $this->posts[7]->post_content );
+	}
+
 	public function test_apply_checks_the_capability_of_each_post(): void {
 		$importer = $this->importer();
 		$payload  = $this->payload();
@@ -455,7 +479,7 @@ final class ImporterTest extends PluginTestCase {
 		Functions\when( 'current_user_can' )->alias( fn( $cap, $id = 0 ) => 'edit_post' !== $cap || 7 !== $id );
 		Functions\when( 'get_post_type_object' )->justReturn( (object) array( 'cap' => (object) array( 'create_posts' => 'edit_theme_options' ) ) );
 
-		$result = $importer->apply( $payload, array(), array( 'check_caps' => true ) );
+		$result = $importer->apply( $payload, array(), array( 'check_caps' => true, 'all' => true ) );
 
 		$this->assertSame( 'block_theme_ops_forbidden', $result->get_error_code() );
 		$this->assertSame( array(), $this->written, 'Nothing is written when one item is not allowed.' );
@@ -467,7 +491,7 @@ final class ImporterTest extends PluginTestCase {
 		\WP_Query::$queue = array_merge( \WP_Query::$queue, \WP_Query::$queue );
 		Functions\when( 'wp_insert_post' )->justReturn( new \WP_Error( 'db', 'Disk full.' ) );
 
-		$result = $importer->apply( $payload );
+		$result = $importer->apply( $payload, array(), array( 'all' => true ) );
 
 		$this->assertSame( 'block_theme_ops_import_failed', $result->get_error_code() );
 		$this->assertSame( $this->block( 'Local edit' ), $this->posts[7]->post_content );
@@ -485,7 +509,7 @@ final class ImporterTest extends PluginTestCase {
 		$importer = $this->importer();
 		$payload  = $this->payload();
 		\WP_Query::$queue = array_merge( \WP_Query::$queue, \WP_Query::$queue );
-		$result   = $importer->apply( $payload );
+		$result   = $importer->apply( $payload, array(), array( 'all' => true ) );
 		$backup   = array( 'id' => $result['backup'], 'undo_until' => time() + 60 ) + $this->written[ $result['backup'] ]['meta_input'][ Backups::DATA_META ]; // phpcs:ignore
 
 		Actions\expectDone( 'block_theme_ops_import_undone' )->twice();
@@ -498,7 +522,7 @@ final class ImporterTest extends PluginTestCase {
 		// Changed again: the header differs from what the import wrote.
 		\WP_Query::$queue = array_merge( \WP_Query::$queue, \WP_Query::$queue );
 		$this->posts[7]->post_content = $this->block( 'Local edit' );
-		$result = $importer->apply( $this->payload() );
+		$result = $importer->apply( $this->payload(), array(), array( 'all' => true ) );
 		$backup = array( 'id' => $result['backup'], 'undo_until' => time() + 60 ) + $this->written[ $result['backup'] ]['meta_input'][ Backups::DATA_META ]; // phpcs:ignore
 		$this->posts[7]->post_content = $this->block( 'Someone edited it after' );
 
@@ -515,7 +539,7 @@ final class ImporterTest extends PluginTestCase {
 		Functions\when( 'current_user_can' )->alias( function ( $cap, $id = 0 ) use ( &$locked ) {
 			return ! $locked || 'edit_post' !== $cap || 7 !== $id;
 		} );
-		$result   = $importer->apply( $payload );
+		$result   = $importer->apply( $payload, array(), array( 'all' => true ) );
 		$backup   = array( 'id' => $result['backup'], 'undo_until' => time() + 60 ) + $this->written[ $result['backup'] ]['meta_input'][ Backups::DATA_META ]; // phpcs:ignore
 		$written  = $this->posts[7]->post_content;
 		$locked   = true;
