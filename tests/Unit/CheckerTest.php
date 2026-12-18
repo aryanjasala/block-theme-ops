@@ -154,6 +154,37 @@ final class CheckerTest extends PluginTestCase {
 		$checker->after_upgrade( (object) array( 'result' => array( 'destination_name' => 'corner-bakery' ) ), array( 'type' => 'theme', 'action' => 'install' ) );
 	}
 
+	public function test_a_network_update_asks_the_other_sites_that_use_the_theme_to_check_soon(): void {
+		$scheduled = array();
+		Functions\when( 'is_multisite' )->justReturn( true );
+		Functions\when( 'get_current_blog_id' )->justReturn( 1 );
+		Functions\when( 'get_sites' )->justReturn( array( 1, 2, 3, 4 ) );
+		Functions\when( 'get_blog_option' )->alias(
+			static function ( $site, $name ) {
+				return array(
+					2 => array( 'stylesheet' => 'corner-bakery', 'template' => 'corner-bakery' ),
+					3 => array( 'stylesheet' => 'twentytwentyfive', 'template' => 'twentytwentyfive' ),
+					4 => array( 'stylesheet' => 'child', 'template' => 'corner-bakery' ),
+				)[ $site ][ $name ] ?? '';
+			}
+		);
+		$switched = array();
+		Functions\when( 'switch_to_blog' )->alias( function ( $id ) use ( &$switched ) { $switched[] = $id; } ); // phpcs:ignore
+		Functions\when( 'restore_current_blog' )->justReturn( true );
+		Functions\when( 'wp_next_scheduled' )->justReturn( false );
+		Functions\when( 'wp_schedule_single_event' )->alias( function ( $time, $hook ) use ( &$scheduled, &$switched ) { $scheduled[] = array( end( $switched ), $hook ); return true; } ); // phpcs:ignore
+
+		$checker = $this->getMockBuilder( Checker::class )
+			->setConstructorArgs( array( new Drift( new Themes() ), new Snapshots( new Themes() ), new Backups(), new Alerts(), new Settings() ) )
+			->onlyMethods( array( 'run' ) )
+			->getMock();
+		$checker->expects( $this->once() )->method( 'run' )->with( 'upgrade' );
+
+		$checker->after_upgrade( null, array( 'type' => 'theme', 'themes' => array( 'corner-bakery' ) ) );
+
+		$this->assertSame( array( array( 2, Checker::NETWORK_HOOK ), array( 4, Checker::NETWORK_HOOK ) ), $scheduled );
+	}
+
 	public function test_the_notice_message_filter(): void {
 		$notice = new Notice( new Drift( new Themes() ), new Alerts() );
 		$items  = array(
