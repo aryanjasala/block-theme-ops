@@ -364,6 +364,19 @@ class Importer {
 	 * @return array{backup: int, created: string[], updated: string[], notes: array}|\WP_Error
 	 */
 	public function apply( array $payload, array $keys = array(), array $options = array() ) {
+		return Locks::internal( fn() => $this->apply_now( $payload, $keys, $options ) );
+	}
+
+	/**
+	 * The work of apply(), run with the template locks set aside: this plugin's own writes are not what locks stop.
+	 *
+	 * @see self::apply()
+	 * @param array $payload Passed through.
+	 * @param array $keys Passed through.
+	 * @param array $options Passed through.
+	 * @return mixed
+	 */
+	private function apply_now( array $payload, array $keys = array(), array $options = array() ) {
 		$plan = $this->plan( $payload );
 
 		if ( self::THEME_OTHER === $plan['theme_status'] ) {
@@ -460,6 +473,18 @@ class Importer {
 	 * @return array{undone: string[], skipped: array<string, string>}|\WP_Error
 	 */
 	public function undo( array $backup, bool $check_caps = false ) {
+		return Locks::internal( fn() => $this->undo_now( $backup, $check_caps ) );
+	}
+
+	/**
+	 * The work of undo(), run with the template locks set aside: this plugin's own writes are not what locks stop.
+	 *
+	 * @see self::undo()
+	 * @param array $backup Passed through.
+	 * @param bool  $check_caps Passed through.
+	 * @return mixed
+	 */
+	private function undo_now( array $backup, bool $check_caps = false ) {
 		if ( ( $backup['undo_until'] ?? 0 ) <= time() ) {
 			return new \WP_Error( 'block_theme_ops_expired', __( 'This import is too old to undo.', 'block-theme-ops' ) );
 		}
