@@ -20,14 +20,14 @@ function offerUpdate( files ) {
 			if ( false === strpos( $url, 'bto-e2e-update.zip' ) ) {
 				return $pre;
 			}
-			copy( '/tmp/bto-e2e-update.zip', $args['filename'] );
+			copy( WP_CONTENT_DIR . '/bto-e2e-update.zip', $args['filename'] );
 			return array( 'headers' => array(), 'body' => '', 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => $args['filename'] );
 		}, 10, 3 );`;
 	wpEval( `
 		$files = json_decode( base64_decode( '${ encoded }' ), true );
-		@unlink( '/tmp/bto-e2e-update.zip' );
+		@unlink( WP_CONTENT_DIR . '/bto-e2e-update.zip' );
 		$zip = new ZipArchive();
-		$zip->open( '/tmp/bto-e2e-update.zip', ZipArchive::CREATE );
+		$zip->open( WP_CONTENT_DIR . '/bto-e2e-update.zip', ZipArchive::CREATE );
 		foreach ( $files as $name => $contents ) {
 			$zip->addFromString( '${ THEME }/' . $name, $contents );
 		}
@@ -232,7 +232,6 @@ test.describe( 'Block Theme Ops merge', () => {
 		const packaged = themeFile( 'parts/header.html' ).replace( ...NAV_DEPLOY );
 		offerUpdate( { 'parts/header.html': packaged, 'templates/index.html': themeFile( 'templates/index.html' ), 'functions.php': '<?php // not read' } );
 
-		console.log( 'DEBUG files', wpEval( "$d = new \\AryanX\\Axle\\BlockThemeOps\\Drift( new \\AryanX\\Axle\\BlockThemeOps\\Themes() ); $f = ( new \\AryanX\\Axle\\BlockThemeOps\\UpdatePreview( $d ) )->read_package( '/tmp/bto-e2e-update.zip' ); echo wp_json_encode( is_array( $f ) ? array_keys( $f ) : $f ); echo PHP_EOL; foreach ( $d->items() as $i ) { echo $i['key'] . ' | ' . $i['file'] . ' | ' . $i['file_theme'] . ' | ' . $i['status'] . PHP_EOL; }" ) );
 		await page.goto( PAGE );
 		await page.getByRole( 'link', { name: 'Theme update' } ).click();
 		await expect( page.locator( '.bto-update' ) ).toContainText( '2.0' );
@@ -251,6 +250,6 @@ test.describe( 'Block Theme Ops merge', () => {
 		expect( content( id ) ).toContain( 'and coffee' );
 		expect( content( id ) ).not.toContain( 'wp:navigation' );
 		expect( report()[ 'parts/header' ].status ).toBe( 'customized' );
-		wpEval( "delete_site_transient( 'update_themes' ); @unlink( '/tmp/bto-e2e-update.zip' );" );
+		wpEval( "delete_site_transient( 'update_themes' ); @unlink( WP_CONTENT_DIR . '/bto-e2e-update.zip' );" );
 	} );
 } );
