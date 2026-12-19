@@ -5,7 +5,7 @@ const { wp, wpEval } = require( './utils' );
 const THEME = 'corner-bakery';
 const PAGE = '/wp-admin/themes.php?page=block-theme-ops';
 const MOCK_URL = 'http://wp/wp-content/plugins/block-theme-ops/tests/e2e/fixtures/github-mock.php';
-const OPTIONS = [ 'block_theme_ops_settings', 'block_theme_ops_alerts', 'block_theme_ops_locks', 'bto_e2e_mail' ];
+const OPTIONS = [ 'block_theme_ops_settings', 'block_theme_ops_alerts', 'block_theme_ops_locks', 'block_theme_ops_requests', 'bto_e2e_mail' ];
 // A notice in the block editor: .components-notice up to WordPress 7.1, .notices-inline-notices__notice from 7.2.
 const EDITOR_NOTICE = '.components-notice, .notices-inline-notices__notice';
 
