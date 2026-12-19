@@ -18,6 +18,22 @@ final class Privacy implements Service {
 	private const PAGE = 20;
 
 	/**
+	 * Change requests.
+	 *
+	 * @var Requests
+	 */
+	private Requests $requests;
+
+	/**
+	 * Sets up the privacy tools.
+	 *
+	 * @param Requests|null $requests Change requests.
+	 */
+	public function __construct( ?Requests $requests = null ) {
+		$this->requests = $requests ?? new Requests();
+	}
+
+	/**
 	 * Hooks the privacy tools.
 	 */
 	public function register(): void {
@@ -37,6 +53,7 @@ final class Privacy implements Service {
 		wp_add_privacy_policy_content(
 			__( 'Block Theme Ops', 'block-theme-ops' ),
 			'<p>' . esc_html__( 'When a template, template part or the global styles are saved in the Site Editor, Block Theme Ops records the user ID of the person who saved them. When one is reset to the theme file, or changed by an import from a zip, a backup keeps that user ID and the ID of the person who reset or imported it, for 30 days by default, so it can be undone.', 'block-theme-ops' ) . '</p>'
+			. '<p>' . esc_html__( 'When a lock refuses a save of a template or a template part, the edit and the user ID of the person who made it are kept as a change request until an administrator dismisses it or sends it as a pull request.', 'block-theme-ops' ) . '</p>'
 			. '<p>' . esc_html__( 'If an administrator opens a GitHub pull request from Block Theme Ops, the exported template files and the display names of the people who last edited them are sent to GitHub.', 'block-theme-ops' ) . '</p>'
 		);
 	}
@@ -125,6 +142,26 @@ final class Privacy implements Service {
 			);
 		}
 
+		if ( 1 === (int) $page ) {
+			foreach ( $this->requests->for_user( (int) $user->ID ) as $request ) {
+				$data[] = array(
+					'group_id'    => 'block-theme-ops',
+					'group_label' => __( 'Block Theme Ops', 'block-theme-ops' ),
+					'item_id'     => 'block-theme-ops-request-' . $request['id'],
+					'data'        => array(
+						array(
+							'name'  => __( 'Change request for', 'block-theme-ops' ),
+							'value' => $request['key'],
+						),
+						array(
+							'name'  => __( 'Asked at (UTC)', 'block-theme-ops' ),
+							'value' => gmdate( 'Y-m-d H:i', $request['time'] ),
+						),
+					),
+				);
+			}
+		}
+
 		return array(
 			'data' => $data,
 			'done' => count( $ids ) < self::PAGE,
@@ -163,6 +200,10 @@ final class Privacy implements Service {
 				}
 				update_post_meta( $id, Backups::DATA_META, wp_slash( $data ) );
 			}
+			$removed = true;
+		}
+
+		if ( $user && $this->requests->forget_user( (int) $user->ID ) ) {
 			$removed = true;
 		}
 

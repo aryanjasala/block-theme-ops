@@ -18,6 +18,7 @@ use AryanX\Axle\BlockThemeOps\Locks;
 use AryanX\Axle\BlockThemeOps\Merger;
 use AryanX\Axle\BlockThemeOps\Markup;
 use AryanX\Axle\BlockThemeOps\Operations;
+use AryanX\Axle\BlockThemeOps\Requests;
 use AryanX\Axle\BlockThemeOps\Service;
 use AryanX\Axle\BlockThemeOps\Settings;
 use AryanX\Axle\BlockThemeOps\Themes;
@@ -99,6 +100,13 @@ final class DriftPage implements Service {
 	private Merger $merger;
 
 	/**
+	 * Change requests.
+	 *
+	 * @var Requests
+	 */
+	private Requests $requests;
+
+	/**
 	 * Sets up the screen.
 	 *
 	 * @param Drift      $drift      Inventory.
@@ -110,8 +118,9 @@ final class DriftPage implements Service {
 	 * @param Importer   $importer   Import.
 	 * @param Locks      $locks      Locks.
 	 * @param Merger     $merger     Merges.
+	 * @param Requests   $requests   Change requests.
 	 */
-	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Settings $settings, Alerts $alerts, Importer $importer, Locks $locks, Merger $merger ) {
+	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Settings $settings, Alerts $alerts, Importer $importer, Locks $locks, Merger $merger, Requests $requests ) {
 		$this->drift      = $drift;
 		$this->operations = $operations;
 		$this->exporter   = $exporter;
@@ -121,6 +130,7 @@ final class DriftPage implements Service {
 		$this->importer   = $importer;
 		$this->locks      = $locks;
 		$this->merger     = $merger;
+		$this->requests   = $requests;
 	}
 
 	/**
@@ -1383,6 +1393,8 @@ final class DriftPage implements Service {
 		endif;
 		?>
 
+		<?php $this->render_requests(); ?>
+
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="bto-form bto-locks" data-bto-busy="<?php esc_attr_e( 'Saving the locks.', 'block-theme-ops' ); ?>">
 			<?php $this->hidden( 'save_locks', 0, array( 'tab' => 'locks' ) ); ?>
 			<section class="axle-card">
@@ -1447,6 +1459,77 @@ final class DriftPage implements Service {
 				<p class="submit"><button type="submit" class="button button-primary"><?php esc_html_e( 'Save locks', 'block-theme-ops' ); ?></button></p>
 			<?php endif; ?>
 		</form>
+		<?php
+	}
+
+	/**
+	 * Prints the change requests: edits that a lock refused, waiting for a review.
+	 */
+	private function render_requests(): void {
+		$requests = array_reverse( $this->requests->all() );
+		if ( ! $requests ) {
+			return;
+		}
+
+		$can    = current_user_can( Locks::capability() );
+		$indent = str_repeat( "\u{00A0}", 4 );
+		$themes = $this->drift->themes();
+		?>
+		<section class="axle-card bto-requests">
+			<h2 class="axle-card__title"><?php esc_html_e( 'Change requests', 'block-theme-ops' ); ?></h2>
+			<p class="description"><?php esc_html_e( 'Edits that a lock refused. Nothing from them was applied to the site. Review the difference, then send it as a pull request or dismiss it.', 'block-theme-ops' ); ?></p>
+			<?php
+			foreach ( $requests as $request ) :
+				$item = $this->requests->export_item( $request );
+				$live = $this->drift->get( $request['key'] );
+				$left = null;
+				if ( null !== $live ) {
+					$left = $this->drift->views( $live, $indent )['database'];
+				} else {
+					$located = $themes->locate( $item['type'], $item['slug'] );
+					$file    = null !== $located ? $themes->read( $located['path'] ) : '';
+					$left    = '' !== $file ? Markup::pretty( $file, $indent ) : null;
+				}
+				$right = Markup::pretty( $request['content'], $indent );
+				?>
+				<div class="bto-request" data-request="<?php echo esc_attr( $request['id'] ); ?>">
+					<h3>
+						<?php echo esc_html( $item['title'] ); ?>
+						<span class="bto-type"><?php echo esc_html( $item['type_label'] ); ?> &middot; <code dir="ltr"><?php echo esc_html( $request['key'] ); ?></code></span>
+					</h3>
+					<p>
+						<?php
+						/* translators: 1: user name, 2: relative time such as "5 minutes ago". */
+						echo wp_kses( sprintf( esc_html__( 'Asked by %1$s, %2$s.', 'block-theme-ops' ), esc_html( $item['author_name'] ), AxleUi::relative_time( $request['time'] ) ), self::time_tags() );
+						?>
+					</p>
+					<details>
+						<summary><?php esc_html_e( 'Show the change', 'block-theme-ops' ); ?></summary>
+						<?php
+						if ( null === $left ) {
+							echo '<pre class="bto-code" dir="ltr">' . esc_html( $right ) . '</pre>';
+						} else {
+							$this->render_diff_table( $left, $right, null !== $live ? __( 'On this site now', 'block-theme-ops' ) : __( 'Theme file', 'block-theme-ops' ), __( 'Requested', 'block-theme-ops' ) );
+						}
+						?>
+					</details>
+					<?php if ( $can ) : ?>
+						<div class="axle-actions bto-actions">
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="bto-form">
+								<?php $this->hidden( 'request_pr', 0, array( 'tab' => 'locks' ) ); ?>
+								<input type="hidden" name="request" value="<?php echo esc_attr( $request['id'] ); ?>">
+								<button type="submit" class="button button-primary"><?php esc_html_e( 'Open a pull request', 'block-theme-ops' ); ?></button>
+							</form>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="bto-form">
+								<?php $this->hidden( 'request_dismiss', 0, array( 'tab' => 'locks' ) ); ?>
+								<input type="hidden" name="request" value="<?php echo esc_attr( $request['id'] ); ?>">
+								<button type="submit" class="button"><?php esc_html_e( 'Dismiss', 'block-theme-ops' ); ?></button>
+							</form>
+						</div>
+					<?php endif; ?>
+				</div>
+			<?php endforeach; ?>
+		</section>
 		<?php
 	}
 
@@ -1599,6 +1682,10 @@ final class DriftPage implements Service {
 				break;
 			case 'save_locks':
 				$this->handle_locks();
+				break;
+			case 'request_pr':
+			case 'request_dismiss':
+				$this->handle_request( $task );
 				break;
 			case 'save_settings':
 				$this->handle_settings( $back );
@@ -1935,6 +2022,53 @@ final class DriftPage implements Service {
 		}
 
 		$this->done( 'success', __( 'Locks saved.', 'block-theme-ops' ), $back );
+	}
+
+	/**
+	 * Sends a change request as a pull request, or dismisses it.
+	 *
+	 * @param string $task request_pr or request_dismiss.
+	 */
+	private function handle_request( string $task ): void {
+		$back = array( 'tab' => 'locks' );
+		if ( ! current_user_can( Locks::capability() ) ) {
+			wp_die( esc_html__( 'You are not allowed to change the locks.', 'block-theme-ops' ), 403 );
+		}
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Checked in handle().
+		$id = isset( $_POST['request'] ) ? sanitize_key( wp_unslash( $_POST['request'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		$request = $this->requests->get( $id );
+		if ( null === $request ) {
+			$this->done( 'error', __( 'That change request is gone.', 'block-theme-ops' ), $back );
+			return;
+		}
+
+		if ( 'request_dismiss' === $task ) {
+			$this->requests->dismiss( $id );
+			$this->done( 'success', __( 'Change request dismissed. Nothing was changed.', 'block-theme-ops' ), $back );
+			return;
+		}
+
+		$result = $this->exporter->pull_request( array( $this->requests->export_item( $request ) ), 'request' );
+		if ( is_wp_error( $result ) ) {
+			$this->done(
+				'error',
+				$result->get_error_message(),
+				$back,
+				'block_theme_ops_not_configured' === $result->get_error_code() ? array( 'settings' => 1 ) : array()
+			);
+			return;
+		}
+
+		$this->requests->dismiss( $id );
+		$this->done(
+			'success',
+			/* translators: %d: pull request number. */
+			sprintf( __( 'Pull request #%d opened. The request is closed.', 'block-theme-ops' ), $result['number'] ),
+			$back,
+			array( 'url' => $result['url'] )
+		);
 	}
 
 	/**

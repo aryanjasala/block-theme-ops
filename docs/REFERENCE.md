@@ -106,6 +106,8 @@ The zip is only read as text. Paths with `..`, absolute paths, symbolic links, a
 
 Locks stop Site Editor saves of templates that are deployed from your theme repository.
 
+**Change requests.** When a lock refuses a save of a template or a template part, the edit is not lost: it is kept as a change request, and the refusal says so. Nothing is applied to the site. On the **Locks** tab a developer sees each request with a diff against what the site shows now, and can open a GitHub pull request with the edit (using the repository set under Settings) or dismiss it. One person has one open request per item, the newest edit replaces an older one, and the oldest are dropped past the limit. `wp block-theme-ops requests`, `request-pr <id>` and `request-dismiss <id>` do the same from the command line. Requests hold the user ID of the person who asked, which the privacy export and eraser cover. Edits of the global styles and navigation menus are refused as before and not kept.
+
 - Lock single items on the **Locks** tab (`templates/<slug>`, `parts/<slug>`, `styles`), or everything that has a theme file. Templates made only in the Site Editor have no theme file and stay open.
 - A locked item is refused on the REST routes the Site Editor saves through (`/wp/v2/templates`, `/wp/v2/template-parts`, `/wp/v2/global-styles`, and a locked item's `/wp/v2/navigation`, also autosaves and revisions) with a 403 `block_theme_ops_locked` error, the message and an optional link in its data. The Site Editor shows a notice when someone opens a locked item.
 - Locks are enforced on the environments you tick, by the environment type Axle reports (`axle_environment_type`, which starts as `wp_get_environment_type()`). Staging Guard answers that filter on a copy it marks as staging, so a copy of production is free to edit even though core still says production there. Production only is the default. Set `WP_ENVIRONMENT_TYPE` in wp-config.php.
@@ -168,6 +170,11 @@ Locks stop Site Editor saves of templates that are deployed from your theme repo
 | `block_theme_ops_import_undone` | action | `( array $result, array $backup )`. An import was undone. `undone` and `skipped` (key => reason) |
 | `block_theme_ops_locks_changed` | action | `( array $new, array $old )`. The locks changed |
 | `block_theme_ops_save_blocked` | action | `( string $key, WP_REST_Request $request )`. A save of a locked item was refused |
+| `block_theme_ops_capture_request` | filter | `( bool $keep, string $key, string $content )`. Return false to not keep a refused edit as a change request. Default true |
+| `block_theme_ops_request_limit` | filter | `( int $limit )`. How many change requests are kept, oldest dropped first. Default 20, between 1 and 100 |
+| `block_theme_ops_request_max_size` | filter | `( int $bytes )`. The largest edit kept as a change request. Default 256 KiB, between 1 KiB and 2 MiB |
+| `block_theme_ops_request_saved` | action | `( array $request )`. A refused edit was kept: `id`, `key`, `user`, `time` and `content` |
+| `block_theme_ops_request_dismissed` | action | `( array $request )`. A change request was dismissed or sent as a pull request |
 
 ```php
 // Tell the team channel when a deploy leaves Site Editor changes behind.
@@ -243,6 +250,9 @@ wp block-theme-ops import <zip> [--dry-run] [--only=<items>] [--confirm-theme] [
 wp block-theme-ops locks [--format=table|csv|json|yaml|count]
 wp block-theme-ops lock [<item>...] [--all] [--environments=<types>]
 wp block-theme-ops unlock [<item>...] [--all]
+wp block-theme-ops requests [--format=table|csv|json|yaml|count]
+wp block-theme-ops request-pr <id>
+wp block-theme-ops request-dismiss <id>
 wp block-theme-ops backups [--format=table|csv|json|yaml|ids|count]
 wp block-theme-ops keep <item>... [--undo]
 wp block-theme-ops export [<item>...] [--zip=<file>] [--pr] [--format=table|json]

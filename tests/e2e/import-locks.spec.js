@@ -335,6 +335,29 @@ test.describe( 'Block Theme Ops import and locks', () => {
 		expect( allowed.status ).toBe( 200 );
 	} );
 
+	test( 'a refused edit is kept as a change request that can be reviewed and dismissed', async ( { page, rest } ) => {
+		wp( 'block-theme-ops', 'lock', 'parts/header', `--environments=${ ALL_ENVIRONMENTS }` );
+
+		const refused = await rest( 'POST', `/wp/v2/template-parts/${ THEME }//header`, { content: stagingHeader() } );
+		expect( refused.status ).toBe( 403 );
+		expect( refused.body.message ).toContain( 'kept as a change request' );
+		expect( wp( 'post', 'list', '--post_type=wp_template_part', '--format=count' ) ).toBe( '0' );
+		expect( wp( 'block-theme-ops', 'requests', '--format=count' ) ).toBe( '1' );
+
+		await page.goto( LOCKS );
+		const card = page.locator( '.bto-request' );
+		await expect( card ).toHaveCount( 1 );
+		await expect( card ).toContainText( 'parts/header' );
+		await card.locator( 'summary' ).click();
+		await expect( card.locator( '.bto-diff' ) ).toBeVisible();
+		await expect( card.getByRole( 'button', { name: 'Open a pull request' } ) ).toBeVisible();
+
+		await card.getByRole( 'button', { name: 'Dismiss' } ).click();
+		await expect( page.locator( '.bto-notice' ) ).toContainText( 'Nothing was changed' );
+		await expect( page.locator( '.bto-request' ) ).toHaveCount( 0 );
+		expect( wp( 'block-theme-ops', 'requests', '--format=count' ) ).toBe( '0' );
+	} );
+
 	test( 'everything from the theme can be locked, per environment, and the filtered message and link are used', async ( { page, rest } ) => {
 		await page.goto( LOCKS );
 		await page.getByLabel( 'Everything that comes from the theme' ).check();

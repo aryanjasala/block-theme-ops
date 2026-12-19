@@ -77,6 +77,7 @@ Lock the header, and the navigation menu it uses is locked with it. On a copy th
 
 * Lock single templates, template parts or the global styles, or everything that comes from the theme, on the Locks tab.
 * A save from the Site Editor or the REST API is refused with a message that says where to change it, and the Site Editor shows a notice when someone opens a locked item, so nobody types for ten minutes first.
+* A refused edit of a template or a template part is kept as a change request, and the message says so. Nothing is applied to the site. On the Locks tab a developer reads the difference, then opens a GitHub pull request with it or dismisses it.
 * Locks apply on production by default, and on the environments you tick. Nobody can override a lock unless a developer allows a capability. Turn the lock off on the Locks tab.
 * Reset, import and Undo here still work.
 
@@ -97,6 +98,9 @@ Right after WordPress updates the active theme, and once a day for deploys throu
 `wp block-theme-ops lock [<item>...] [--all] [--environments=<types>]`
 `wp block-theme-ops unlock [<item>...] [--all]`
 `wp block-theme-ops locks`
+`wp block-theme-ops requests`
+`wp block-theme-ops request-pr <id>`
+`wp block-theme-ops request-dismiss <id>`
 `wp block-theme-ops check`
 
 `check` exits with 1 when any item is "theme changed", so a deploy script or CI job can stop and tell you.
@@ -139,6 +143,10 @@ Best: `define( 'BLOCK_THEME_OPS_GITHUB_TOKEN', '...' );` in wp-config.php, or an
 = Does import overwrite what is on the live site? =
 
 Only what you choose, and only after the preview. Items the live site changed too are not ticked for you. Every item it overwrites is backed up first, and Undo restores them all for 30 days.
+
+= What happens to an edit that a lock refused? =
+
+For a template or a template part, the edit is kept as a change request: it is not applied. A developer sees it on the Locks tab with a diff and can send it as a pull request or dismiss it. Edits of the global styles and navigation menus are refused and not kept.
 
 = Can a locked template still be changed? =
 
