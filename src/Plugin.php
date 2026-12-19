@@ -90,6 +90,13 @@ final class Plugin {
 	private Locks $locks;
 
 	/**
+	 * Merges after a theme update.
+	 *
+	 * @var AutoMerge
+	 */
+	private AutoMerge $auto_merge;
+
+	/**
 	 * Drift checks.
 	 *
 	 * @var Checker
@@ -135,6 +142,7 @@ final class Plugin {
 		$this->importer   = new Importer( $this->drift, $this->backups, $this->alerts );
 		$this->locks      = new Locks( $themes, $this->settings );
 		$this->merger     = new Merger( $this->drift, $this->backups, $this->snapshots, $this->alerts );
+		$this->auto_merge = new AutoMerge( $this->settings, $this->merger, $this->backups, $themes );
 		$this->operations = new Operations( $this->drift, $this->backups, $this->snapshots, $this->alerts, $this->importer, $this->merger );
 		$this->exporter   = new Exporter( $this->drift, $this->settings );
 		$this->checker    = new Checker( $this->drift, $this->snapshots, $this->backups, $this->alerts, $this->settings );
@@ -212,7 +220,8 @@ final class Plugin {
 			$this->backups,
 			$this->checker,
 			$this->locks,
-			new DriftPage( $this->drift, $this->operations, $this->exporter, $this->backups, $this->settings, $this->alerts, $this->importer, $this->locks, $this->merger ),
+			$this->auto_merge,
+			new DriftPage( $this->drift, $this->operations, $this->exporter, $this->backups, $this->settings, $this->alerts, $this->importer, $this->locks, $this->merger, $this->auto_merge ),
 			new Rest( $this->drift, $this->merger ),
 			new Notice( $this->drift, $this->alerts ),
 			new SiteHealth( $this->drift, $this->locks ),
@@ -227,7 +236,7 @@ final class Plugin {
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'block-theme-ops', new Command( $this->drift, $this->operations, $this->exporter, $this->backups, $this->checker, $this->importer, $this->locks, $this->merger ) );
+			\WP_CLI::add_command( 'block-theme-ops', new Command( $this->drift, $this->operations, $this->exporter, $this->backups, $this->checker, $this->importer, $this->locks, $this->merger, $this->auto_merge ) );
 		}
 	}
 }

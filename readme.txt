@@ -69,6 +69,10 @@ Someone approved the new header on staging. Do not rebuild it by hand on the liv
 
 The zip is only read as text. Files with PHP tags, paths that leave the theme folder, symbolic links, anything that is not a template, a template part or theme.json, oversized files and zip bombs are skipped and listed. Nothing in the zip is run.
 
+= Merge a theme update by itself =
+
+Off until you turn it on under Settings. Right after WordPress updates the theme, the templates and parts you changed get the theme's new blocks and keep yours, when the merge has no conflict. Items where both changed the same block are left for you. Each merge keeps a backup, and one Undo on the main screen puts every merged item back. It does not undo the theme update itself.
+
 = Lock templates that belong to Git =
 
 The header is deployed from the theme repository, and someone keeps "fixing" it in the Site Editor. The next deploy is then ignored.
@@ -97,6 +101,8 @@ Right after WordPress updates the active theme, and once a day for deploys throu
 `wp block-theme-ops lock [<item>...] [--all] [--environments=<types>]`
 `wp block-theme-ops unlock [<item>...] [--all]`
 `wp block-theme-ops locks`
+`wp block-theme-ops auto-merges`
+`wp block-theme-ops undo-auto-merge <id>`
 `wp block-theme-ops check`
 
 `check` exits with 1 when any item is "theme changed", so a deploy script or CI job can stop and tell you.
