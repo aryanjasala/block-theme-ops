@@ -196,4 +196,35 @@ test.describe( 'Block Theme Ops merge', () => {
 		wp( 'block-theme-ops', 'unlock', 'parts/header' );
 		expect( ( await rest( 'POST', `/wp/v2/navigation/${ menu.body.id }`, { title: 'Renamed' } ) ).status ).toBe( 200 );
 	} );
+	test( 'a theme update merges by itself when the setting is on, leaves a conflict alone, and one Undo puts it back', async ( { page, rest } ) => {
+		const id = await customize( rest, 'template-parts', 'header', editedHeader() );
+
+		// Off by default: the update only raises the notice.
+		editThemeFile( 'parts/header.html', ...NAV_DEPLOY );
+		const fire = () => wpEval( `remove_all_actions( 'upgrader_process_complete', 20 ); do_action( 'upgrader_process_complete', null, array( 'type' => 'theme', 'action' => 'update', 'themes' => array( '${ THEME }' ) ) );` );
+		fire();
+		expect( content( id ) ).not.toContain( 'wp:navigation' );
+		expect( wp( 'block-theme-ops', 'auto-merges', '--format=count' ) ).toBe( '0' );
+
+		await page.goto( `${ PAGE }&tab=settings` );
+		await page.getByLabel( 'Merge a theme update into my changes by itself' ).check();
+		await page.getByRole( 'button', { name: 'Save settings' } ).click();
+		await expect( page.locator( '.bto-notice' ) ).toContainText( 'Settings saved.' );
+
+		// A new update arrives. Clear the once-per-file-change memory so the check reports it again.
+		wp( 'post', 'meta', 'delete', String( id ), '_block_theme_ops_notified' );
+		fire();
+		expect( content( id ) ).toContain( 'wp:navigation' );
+		expect( content( id ) ).toContain( 'and coffee' );
+		expect( wp( 'block-theme-ops', 'auto-merges', '--format=count' ) ).toBe( '1' );
+
+		await page.goto( PAGE );
+		const card = page.locator( '.bto-auto-merges' );
+		await expect( card ).toContainText( 'Header' );
+		await card.getByRole( 'button', { name: 'Undo these merges' } ).click();
+		await expect( page.locator( '.bto-notice' ) ).toContainText( 'Merge undone. 1 item is back as it was.' );
+		expect( content( id ) ).not.toContain( 'wp:navigation' );
+		expect( content( id ) ).toContain( 'and coffee' );
+		expect( wp( 'block-theme-ops', 'auto-merges', '--format=count' ) ).toBe( '0' );
+	} );
 } );
