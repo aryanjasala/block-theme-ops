@@ -76,7 +76,7 @@ The header is deployed from the theme repository, and someone keeps "fixing" it 
 Lock the header, and the navigation menu it uses is locked with it. On a copy that Staging Guard marks as staging, locks are off even when WordPress still says production there.
 
 * Lock single templates, template parts or the global styles, or everything that comes from the theme, on the Locks tab.
-* A save from the Site Editor or the REST API is refused with a message that says where to change it, and the Site Editor shows a notice when someone opens a locked item, so nobody types for ten minutes first.
+* A save from the Site Editor, the REST API or PHP (another plugin, `wp post update`) is refused with a message that says where to change it, and the Site Editor shows a notice when someone opens a locked item, so nobody types for ten minutes first.
 * Locks apply on production by default, and on the environments you tick. Nobody can override a lock unless a developer allows a capability. Turn the lock off on the Locks tab.
 * Reset, import and Undo here still work.
 
@@ -93,7 +93,7 @@ Right after WordPress updates the active theme, and once a day for deploys throu
 `wp block-theme-ops undo <backup>`
 `wp block-theme-ops keep <item>... [--undo]`
 `wp block-theme-ops export [<item>...] [--zip=<file>] [--pr]`
-`wp block-theme-ops import <zip> [--dry-run] [--only=<items>] [--yes]`
+`wp block-theme-ops import <zip> [--dry-run] [--only=<items>] [--all] [--yes]`
 `wp block-theme-ops lock [<item>...] [--all] [--environments=<types>]`
 `wp block-theme-ops unlock [<item>...] [--all]`
 `wp block-theme-ops locks`
@@ -138,11 +138,11 @@ Best: `define( 'BLOCK_THEME_OPS_GITHUB_TOKEN', '...' );` in wp-config.php, or an
 
 = Does import overwrite what is on the live site? =
 
-Only what you choose, and only after the preview. Items the live site changed too are not ticked for you. Every item it overwrites is backed up first, and Undo restores them all for 30 days.
+Only what you choose, and only after the preview. Items the live site changed too are not ticked for you, and WP-CLI leaves them alone unless you pass `--all` or name them with `--only`. Every item it overwrites is backed up first, and Undo restores them all for 30 days.
 
 = Can a locked template still be changed? =
 
-Not in the Site Editor or through the REST API on the environments where locks apply. Change the theme file and deploy it, or turn the lock off on the Locks tab. A lock does not remove a copy that was saved earlier: reset it from the main screen.
+Not in the Site Editor, through the REST API or from PHP on the environments where locks apply. Change the theme file and deploy it, or turn the lock off on the Locks tab. A lock does not remove a copy that was saved earlier: reset it from the main screen.
 
 = What does Merge do when it cannot tell who changed what? =
 
