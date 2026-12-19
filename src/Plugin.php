@@ -225,7 +225,7 @@ final class Plugin {
 			new Rest( $this->drift, $this->merger ),
 			new Notice( $this->drift, $this->alerts ),
 			new SiteHealth( $this->drift, $this->locks ),
-			new Privacy(),
+			new Privacy( $this->requests ),
 			new Abilities( $this->drift, $this->operations, $this->exporter, $this->importer, $this->locks, $this->merger ),
 		);
 
