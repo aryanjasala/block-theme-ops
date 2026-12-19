@@ -1,6 +1,6 @@
 # Reference
 
-## Status
+## How the status is decided
 
 Every template, template part and global styles post saved in the Site Editor for the active theme is an item. Customized plugin templates (such as WooCommerce's) and the empty global styles post core creates when the Site Editor opens are left out.
 
@@ -111,7 +111,7 @@ Locks stop Site Editor saves of templates that are deployed from your theme repo
 - Locks are enforced on the environments you tick, by the environment type Axle reports (`axle_environment_type`, which starts as `wp_get_environment_type()`). Staging Guard answers that filter on a copy it marks as staging, so a copy of production is free to edit even though core still says production there. Production only is the default. Set `WP_ENVIRONMENT_TYPE` in wp-config.php.
 - A **navigation menu** (`wp_navigation` post) that a locked template or part shows, directly or through a template part it includes, is locked with it: its REST route (`/wp/v2/navigation/<id>`) refuses writes and deletes with the same error, and the Site Editor shows the lock notice when the menu is open. Other menus stay open.
 - Nobody can override a lock by default. Turn the lock off on the Locks tab, or give a role the `block_theme_ops_lock_override_capability` capability. Managing locks needs `edit_theme_options` (`block_theme_ops_lock_capability`).
-- Reset, Import and Undo of this plugin write through PHP, not REST, so locks never block them. A lock stops new saves; a copy saved earlier stays until it is reset, and Site Health says so.
+- A write from PHP is refused too (`wp_insert_post()` and `wp_update_post()` return 0 or an error, WP-CLI prints the lock message), for the same items, so another plugin or `wp post update` cannot get round a lock. `block_theme_ops_lock_refuse_write` lets a trusted write through. Reset, Import, Merge and Undo of this plugin set the locks aside while they write, so locks never block them. A lock stops new saves; a copy saved earlier stays until it is reset, and Site Health says so.
 - It works next to Axle Read-Only Mode: a freeze refuses writes of every kind, a lock refuses these items only, and both answer with a clear error.
 
 ## Hooks
@@ -167,6 +167,8 @@ Locks stop Site Editor saves of templates that are deployed from your theme repo
 | `block_theme_ops_imported` | action | `( array $result, array $plan )`. Items were imported. `$result` has `backup`, `created`, `updated` and `notes` |
 | `block_theme_ops_import_undone` | action | `( array $result, array $backup )`. An import was undone. `undone` and `skipped` (key => reason) |
 | `block_theme_ops_locks_changed` | action | `( array $new, array $old )`. The locks changed |
+| `block_theme_ops_write_blocked` | action | `( string $key, array $postarr )`. A write of a locked item from PHP was refused |
+| `block_theme_ops_lock_refuse_write` | filter | `( bool $refuse, string $key, array $postarr )`. Return false to let a write of a locked item from PHP through. Default true |
 | `block_theme_ops_save_blocked` | action | `( string $key, WP_REST_Request $request )`. A save of a locked item was refused |
 
 ```php
@@ -223,7 +225,7 @@ On WordPress 6.9 and later, Block Theme Ops registers [abilities](https://develo
 | `block-theme-ops/export-changes` | Read-only. The theme files for `items`, by path. Default: every item that is not identical |
 | `block-theme-ops/reset-to-theme` | Destructive. Resets one `item`, or every identical one with `identical: true`, keeping backups. Returns the backup IDs and when the undo window ends |
 | `block-theme-ops/preview-import` | Read-only. Reads a `zip` (base64) and says what an import would change: each item is new, changed, identical or for another theme, with the navigation menus and media this site lacks. Changes nothing |
-| `block-theme-ops/apply-import` | Destructive. Imports the `zip` (base64), all new and changed items or the keys in `items`, with `confirm_theme` for a child or parent theme. Returns the backup ID and when the undo window ends |
+| `block-theme-ops/apply-import` | Destructive. Imports the `zip` (base64), the keys in `items` or, with none, every new item and every changed item this site has not customized (`all` adds the customized ones), with `confirm_theme` for a child or parent theme. Returns the backup ID and when the undo window ends |
 | `block-theme-ops/undo-change` | Destructive. Undoes a reset, a merge or an import from its `backup_id` |
 | `block-theme-ops/get-locks` | Read-only. What is locked, where it is enforced, and whether it is enforced on this site |
 | `block-theme-ops/set-locks` | Changes the locks, nothing else (idempotent, not destructive). Input: `lock`, `unlock`, `all`, `environments`. Needs the lock capability |
@@ -239,7 +241,7 @@ wp block-theme-ops reset <item>... [--yes]
 wp block-theme-ops reset --identical [--yes]
 wp block-theme-ops merge <item> [--dry-run] [--ours=<ids>] [--theirs=<ids>] [--all-ours] [--all-theirs] [--yes]
 wp block-theme-ops undo <backup>
-wp block-theme-ops import <zip> [--dry-run] [--only=<items>] [--confirm-theme] [--yes] [--format=table|csv|json|yaml|count]
+wp block-theme-ops import <zip> [--dry-run] [--only=<items>] [--all] [--confirm-theme] [--yes] [--format=table|csv|json|yaml|count]
 wp block-theme-ops locks [--format=table|csv|json|yaml|count]
 wp block-theme-ops lock [<item>...] [--all] [--environments=<types>]
 wp block-theme-ops unlock [<item>...] [--all]

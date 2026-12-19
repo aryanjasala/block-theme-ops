@@ -414,7 +414,10 @@ final class Command {
 	 * : Show what would change and write nothing.
 	 *
 	 * [--only=<items>]
-	 * : Comma-separated item keys to import, such as parts/header,styles. Default: every new or changed item.
+	 * : Comma-separated item keys to import, such as parts/header,styles. Default: every new item and every changed item that this site has not customized.
+	 *
+	 * [--all]
+	 * : Also import the items this site customized itself, when --only is not given.
 	 *
 	 * [--confirm-theme]
 	 * : Import a zip made for a child or parent of the active theme.
@@ -476,11 +479,12 @@ final class Command {
 			return;
 		}
 
+		$all  = ! empty( $assoc_args['all'] );
 		$todo = count(
 			array_filter(
 				$rows,
-				static function ( array $row ): bool {
-					return in_array( $row['status'], array( Importer::NEW, Importer::CHANGED ), true );
+				static function ( array $row ) use ( $only, $all ): bool {
+					return in_array( $row['status'], array( Importer::NEW, Importer::CHANGED ), true ) && ( $only || $all || 'yes' !== $row['customized'] || Importer::CHANGED !== $row['status'] );
 				} 
 			) 
 		);
@@ -490,7 +494,14 @@ final class Command {
 		}
 
 		\WP_CLI::confirm( sprintf( 'Import %d item(s)? Each one it overwrites is backed up first.', $todo ), $assoc_args );
-		$result = $this->importer->apply( $payload, $only, array( 'confirm_theme' => ! empty( $assoc_args['confirm-theme'] ) ) );
+		$result = $this->importer->apply(
+			$payload,
+			$only,
+			array(
+				'confirm_theme' => ! empty( $assoc_args['confirm-theme'] ),
+				'all'           => ! empty( $assoc_args['all'] ),
+			)
+		);
 		if ( is_wp_error( $result ) ) {
 			\WP_CLI::error( $result->get_error_message() );
 		}
