@@ -221,7 +221,7 @@ final class Plugin {
 			$this->checker,
 			$this->locks,
 			$this->auto_merge,
-			new DriftPage( $this->drift, $this->operations, $this->exporter, $this->backups, $this->settings, $this->alerts, $this->importer, $this->locks, $this->merger ),
+			new DriftPage( $this->drift, $this->operations, $this->exporter, $this->backups, $this->settings, $this->alerts, $this->importer, $this->locks, $this->merger, $this->auto_merge ),
 			new Rest( $this->drift, $this->merger ),
 			new Notice( $this->drift, $this->alerts ),
 			new SiteHealth( $this->drift, $this->locks ),
@@ -236,7 +236,7 @@ final class Plugin {
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'block-theme-ops', new Command( $this->drift, $this->operations, $this->exporter, $this->backups, $this->checker, $this->importer, $this->locks, $this->merger ) );
+			\WP_CLI::add_command( 'block-theme-ops', new Command( $this->drift, $this->operations, $this->exporter, $this->backups, $this->checker, $this->importer, $this->locks, $this->merger, $this->auto_merge ) );
 		}
 	}
 }
