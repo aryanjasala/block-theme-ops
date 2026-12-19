@@ -29,28 +29,30 @@ class Settings {
 	private const ENCRYPTED = 'enc1:';
 
 	private const DEFAULTS = array(
-		'notify' => false,
-		'repo'   => '',
-		'branch' => 'main',
-		'path'   => '',
-		'token'  => '',
+		'notify'     => false,
+		'auto_merge' => false,
+		'repo'       => '',
+		'branch'     => 'main',
+		'path'       => '',
+		'token'      => '',
 	);
 
 	/**
 	 * All settings, merged with defaults.
 	 *
-	 * @return array{notify: bool, repo: string, branch: string, path: string, token: string}
+	 * @return array{notify: bool, auto_merge: bool, repo: string, branch: string, path: string, token: string}
 	 */
 	public function all(): array {
 		$saved = get_option( self::OPTION, array() );
 		$all   = array_merge( self::DEFAULTS, is_array( $saved ) ? array_intersect_key( $saved, self::DEFAULTS ) : array() );
 
 		return array(
-			'notify' => (bool) $all['notify'],
-			'repo'   => (string) $all['repo'],
-			'branch' => '' !== (string) $all['branch'] ? (string) $all['branch'] : 'main',
-			'path'   => (string) $all['path'],
-			'token'  => self::decrypt( (string) $all['token'] ),
+			'notify'     => (bool) $all['notify'],
+			'auto_merge' => (bool) $all['auto_merge'],
+			'repo'       => (string) $all['repo'],
+			'branch'     => '' !== (string) $all['branch'] ? (string) $all['branch'] : 'main',
+			'path'       => (string) $all['path'],
+			'token'      => self::decrypt( (string) $all['token'] ),
 		);
 	}
 
@@ -76,6 +78,9 @@ class Settings {
 			switch ( $key ) {
 				case 'notify':
 					$all['notify'] = (bool) $value;
+					break;
+				case 'auto_merge':
+					$all['auto_merge'] = (bool) $value;
 					break;
 				case 'repo':
 					$all['repo'] = self::clean_repo( (string) $value );
