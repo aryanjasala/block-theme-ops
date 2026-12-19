@@ -1493,7 +1493,7 @@ final class DriftPage implements Service {
 							<?php endforeach; ?>
 						</ul>
 					<?php endif; ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="bto-form" <?php $this->confirm_attributes(); ?>>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="bto-form">
 						<?php $this->hidden( 'auto_merge_undo' ); ?>
 						<input type="hidden" name="record" value="<?php echo esc_attr( $record['id'] ); ?>">
 						<button type="submit" class="button"><?php esc_html_e( 'Undo these merges', 'block-theme-ops' ); ?></button>
