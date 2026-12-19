@@ -19,10 +19,18 @@ final class Requests implements Service {
 	public const OPTION = 'block_theme_ops_requests';
 
 	/**
+	 * Key of the edit kept during this request, so the refusal can say so.
+	 *
+	 * @var string
+	 */
+	private string $kept = '';
+
+	/**
 	 * Hooks the capture of refused saves.
 	 */
 	public function register(): void {
 		add_action( 'block_theme_ops_save_blocked', array( $this, 'capture' ), 10, 2 );
+		add_filter( 'block_theme_ops_lock_message', array( $this, 'add_to_message' ), 5, 2 );
 	}
 
 	/**
@@ -56,7 +64,24 @@ final class Requests implements Service {
 			return;
 		}
 
-		$this->add( $key, $content, get_current_user_id() );
+		if ( null !== $this->add( $key, $content, get_current_user_id() ) ) {
+			$this->kept = $key;
+		}
+	}
+
+	/**
+	 * Tells the person that their refused edit was kept for review.
+	 *
+	 * @param mixed $message Message so far.
+	 * @param mixed $key     Item key.
+	 * @return mixed
+	 */
+	public function add_to_message( $message, $key ) {
+		if ( ! is_string( $message ) || '' === $this->kept || $this->kept !== $key ) {
+			return $message;
+		}
+
+		return $message . ' ' . __( 'Your change was not applied. It was kept as a change request for a developer to review.', 'block-theme-ops' );
 	}
 
 	/**

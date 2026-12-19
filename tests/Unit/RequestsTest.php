@@ -56,6 +56,16 @@ final class RequestsTest extends PluginTestCase {
 		$this->assertSame( '<!-- wp:paragraph --><p>New</p><!-- /wp:paragraph -->', $all[0]['content'] );
 	}
 
+	public function test_the_refusal_says_the_edit_was_kept(): void {
+		$requests = new Requests();
+		$this->assertSame( 'Locked.', $requests->add_to_message( 'Locked.', 'parts/header' ) );
+
+		$requests->capture( 'parts/header', new RequestsRequest( array( 'content' => '<p>x</p>' ) ) );
+
+		$this->assertStringContainsString( 'change request', $requests->add_to_message( 'Locked.', 'parts/header' ) );
+		$this->assertSame( 'Locked.', $requests->add_to_message( 'Locked.', 'parts/footer' ), 'Another item.' );
+	}
+
 	public function test_content_may_arrive_as_a_raw_object(): void {
 		$requests = new Requests();
 		$requests->capture( 'templates/page', new RequestsRequest( array( 'content' => array( 'raw' => '<p>x</p>' ) ) ) );
