@@ -567,7 +567,7 @@ test.describe( 'Block Theme Ops', () => {
 		editThemeFile( 'parts/header.html', ...HEADER_DEPLOY );
 
 		const listed = await rest( 'GET', '/wp-abilities/v1/abilities?category=block-theme-ops' );
-		expect( listed.body.map( ( ability ) => ability.name ).sort() ).toEqual( [ 'block-theme-ops/apply-import', 'block-theme-ops/export-changes', 'block-theme-ops/get-drift-report', 'block-theme-ops/get-item-diff', 'block-theme-ops/get-locks', 'block-theme-ops/merge-theme-update', 'block-theme-ops/preview-import', 'block-theme-ops/preview-merge', 'block-theme-ops/reset-to-theme', 'block-theme-ops/set-locks', 'block-theme-ops/undo-change' ] );
+		expect( listed.body.map( ( ability ) => ability.name ).sort() ).toEqual( [ 'block-theme-ops/apply-import', 'block-theme-ops/export-changes', 'block-theme-ops/get-drift-report', 'block-theme-ops/get-item-diff', 'block-theme-ops/get-locks', 'block-theme-ops/merge-theme-update', 'block-theme-ops/preview-import', 'block-theme-ops/preview-merge', 'block-theme-ops/preview-theme-update', 'block-theme-ops/reset-to-theme', 'block-theme-ops/set-locks', 'block-theme-ops/undo-change' ] );
 		const reset = listed.body.find( ( ability ) => 'block-theme-ops/reset-to-theme' === ability.name );
 		expect( reset.meta.annotations ).toMatchObject( { readonly: false, destructive: true } );
 

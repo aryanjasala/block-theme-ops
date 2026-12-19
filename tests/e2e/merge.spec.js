@@ -232,6 +232,7 @@ test.describe( 'Block Theme Ops merge', () => {
 		const packaged = themeFile( 'parts/header.html' ).replace( ...NAV_DEPLOY );
 		offerUpdate( { 'parts/header.html': packaged, 'templates/index.html': themeFile( 'templates/index.html' ), 'functions.php': '<?php // not read' } );
 
+		console.log( 'DEBUG zip', wpEval( "$z = new ZipArchive(); $z->open( '/tmp/bto-e2e-update.zip' ); for ( $i = 0; $i < $z->count(); $i++ ) { $s = $z->statIndex( $i ); $o = 0; $a = 0; $z->getExternalAttributesIndex( $i, $o, $a ); echo $s['name'] . ' ' . $s['size'] . ' ' . $s['comp_size'] . ' ' . $o . ' ' . $a . PHP_EOL; }" ) );
 		await page.goto( PAGE );
 		await page.getByRole( 'link', { name: 'Theme update' } ).click();
 		await expect( page.locator( '.bto-update' ) ).toContainText( '2.0' );
