@@ -89,10 +89,11 @@ class Operations {
 	/**
 	 * Undoes a reset or an import, whichever the backup is for.
 	 *
-	 * @param int $backup_id Backup ID.
+	 * @param int  $backup_id  Backup ID.
+	 * @param bool $check_caps Whether to check `edit_post` on each post the undo touches (admin and ability callers do; WP-CLI runs as the shell user).
 	 * @return array{kind: string, post_id: int, undone: string[], skipped: array<string, string>}|\WP_Error
 	 */
-	public function undo_change( int $backup_id ) {
+	public function undo_change( int $backup_id, bool $check_caps = false ) {
 		$backup = $this->backups->get( $backup_id );
 		if ( null === $backup ) {
 			return new \WP_Error( 'block_theme_ops_no_backup', __( 'That backup no longer exists.', 'block-theme-ops' ) );
@@ -102,7 +103,7 @@ class Operations {
 			if ( null === $this->importer ) {
 				return new \WP_Error( 'block_theme_ops_no_importer', __( 'Imports are not available.', 'block-theme-ops' ) );
 			}
-			$result = $this->importer->undo( $backup );
+			$result = $this->importer->undo( $backup, $check_caps );
 
 			return is_wp_error( $result ) ? $result : array(
 				'kind'    => 'import',
@@ -126,7 +127,7 @@ class Operations {
 			);
 		}
 
-		$post_id = $this->undo( $backup_id );
+		$post_id = $this->undo( $backup_id, $check_caps );
 
 		return is_wp_error( $post_id ) ? $post_id : array(
 			'kind'    => 'reset',
@@ -145,6 +146,17 @@ class Operations {
 	 * @return array{item: array, backup: int}|\WP_Error
 	 */
 	public function reset( array $item ) {
+		return Locks::internal( fn() => $this->reset_now( $item ) );
+	}
+
+	/**
+	 * The work of reset(), run with the template locks set aside: this plugin's own writes are not what locks stop.
+	 *
+	 * @see self::reset()
+	 * @param array $item Passed through.
+	 * @return mixed
+	 */
+	private function reset_now( array $item ) {
 		if ( '' === $item['file'] ) {
 			return new \WP_Error( 'block_theme_ops_no_file', __( 'This item has no theme file to go back to. Export it instead.', 'block-theme-ops' ) );
 		}
@@ -230,10 +242,23 @@ class Operations {
 	/**
 	 * Brings a reset item back from its backup.
 	 *
-	 * @param int $backup_id Backup ID.
+	 * @param int  $backup_id  Backup ID.
+	 * @param bool $check_caps Whether to check `edit_post` on the item first.
 	 * @return int|\WP_Error The restored post ID.
 	 */
-	public function undo( int $backup_id ) {
+	public function undo( int $backup_id, bool $check_caps = false ) {
+		return Locks::internal( fn() => $this->undo_now( $backup_id, $check_caps ) );
+	}
+
+	/**
+	 * The work of undo(), run with the template locks set aside: this plugin's own writes are not what locks stop.
+	 *
+	 * @see self::undo()
+	 * @param int  $backup_id Passed through.
+	 * @param bool $check_caps Passed through.
+	 * @return mixed
+	 */
+	private function undo_now( int $backup_id, bool $check_caps = false ) {
 		$backup = $this->backups->get( $backup_id );
 		if ( null === $backup ) {
 			return new \WP_Error( 'block_theme_ops_no_backup', __( 'That backup no longer exists.', 'block-theme-ops' ) );
@@ -246,6 +271,14 @@ class Operations {
 		}
 		if ( $backup['undo_until'] <= time() ) {
 			return new \WP_Error( 'block_theme_ops_expired', __( 'This reset is too old to undo.', 'block-theme-ops' ) );
+		}
+
+		// The capability of the screen is not enough: each post has its own, as it does for the reset.
+		if ( $check_caps ) {
+			$existing = get_post( (int) $backup['original_id'] );
+			if ( $existing instanceof \WP_Post && ! current_user_can( 'edit_post', $existing->ID ) ) {
+				return new \WP_Error( 'block_theme_ops_forbidden', __( 'You are not allowed to change this item.', 'block-theme-ops' ) );
+			}
 		}
 
 		$blocker = $this->undo_blocker( $backup );

@@ -31,17 +31,18 @@ When someone edits a template, template part or the global styles in the Site Ed
 
 ## Features
 
-- Every Site Editor change of the active theme (and its parent): templates, template parts and global styles, with the theme file, who saved it and when
-- Drift status: theme changed (the file changed after the edit, so the site ignores it), customized, database only, identical
-- Three-way view: the theme file at the time of the edit, the theme file now and the database copy, as diffs
-- Merge a theme update into a customized template or part: the theme's changes and yours are combined block by block. Changes only one side made merge on their own, a block both sides changed asks you which version to keep, and you see the result rendered before anything is saved. One Undo puts your earlier copy back
-- In the Site Editor: open a template or part whose theme file changed since you saved it and a notice says so, with **See what the theme changed**, **Merge** and **Reset**
+- **Every Site Editor change** of the active theme (and its parent): templates, template parts and global styles, with the theme file, who saved it and when
+- **Drift status**: theme changed (the file changed after the edit, so the site ignores it), customized, database only, identical
+- **Three-way view**: the theme file at the time of the edit, the theme file now and the database copy, as diffs
+- **Merge a theme update** into a customized template or part: the theme's changes and yours are combined block by block. Changes only one side made merge on their own, a block both sides changed asks you which version to keep, and you see the result rendered before anything is saved. One Undo puts your earlier copy back
+- **Preview a theme update** before you press Update: Block Theme Ops reads the template files in the update package without installing it and says which of your Site Editor changes would hide them, which would merge cleanly and which need a choice
+- **In the Site Editor**: open a template or part whose theme file changed since you saved it and a notice says so, with **See what the theme changed**, **Merge** and **Reset**
 - **Reset to theme file** with a backup, and **Undo** for 30 days. **Keep** hides an item until its file changes again. Identical copies reset in bulk
-- After a theme update, and once a day for Git or SFTP deploys: an admin notice, a Site Health check and an optional email
-- Export a zip laid out like the theme, or open a **GitHub pull request** with the changes as one commit
-- WP-CLI for every action, with `wp block-theme-ops check` exiting 1 for CI and deploy scripts, and abilities for AI agents on WordPress 6.9+
-- Import the zip of another site (staging to production): a preview per item (new, changed, identical or for another theme), a three-way view where this site has its own change, navigation menus mapped by slug, the site address rewritten and missing media listed. One Undo for 30 days
-- Locks stop Site Editor and REST saves of chosen templates, template parts or the global styles, and of the navigation menus a locked part uses. They are on in production by default, follow Staging Guard's environment on copies, and say where to change things when the Site Editor opens
+- **After a theme update**, and once a day for Git or SFTP deploys: an admin notice, a Site Health check and an optional email
+- **Export** a zip laid out like the theme, or open a **GitHub pull request** with the changes as one commit
+- **WP-CLI** for every action, with `wp block-theme-ops check` exiting 1 for CI and deploy scripts, and **abilities** for AI agents on WordPress 6.9+
+- **Import** the zip of another site (staging to production): a preview per item (new, changed, identical or for another theme), a three-way view where this site has its own change, navigation menus mapped by slug, the site address rewritten and missing media listed. One Undo for 30 days
+- **Locks** stop Site Editor and REST saves of chosen templates, template parts or the global styles, and of the navigation menus a locked part uses. They are on in production by default, follow Staging Guard's environment on copies, and say where to change things when the Site Editor opens
 
 ## Install
 
@@ -64,6 +65,12 @@ Stop a deploy, or fail CI, when Site Editor changes hide the new theme files:
 wp block-theme-ops check || wp block-theme-ops status --status=theme-changed
 wp block-theme-ops diff parts/header --against=theme
 wp block-theme-ops export --pr
+```
+
+See what a waiting theme update would hide, before you apply it:
+
+```sh
+wp block-theme-ops preview-update
 ```
 
 Merge the theme's new version into a customized template, keeping your change:
@@ -186,12 +193,12 @@ Small plugins that each fill one gap in WordPress, all free with no pro version.
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-license-tracker/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle License Tracker](https://github.com/aryanjasala/axle-license-tracker) | See which premium plugins are licensed, which lapsed and stopped getting updates, and what renews when |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-review/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Review](https://github.com/aryanjasala/axle-review) | Share drafts through private links, collect outside feedback as block Notes, and know when an approval is out of date |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-runtime-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Runtime Doctor](https://github.com/aryanjasala/axle-runtime-doctor) | Check OPcache coverage, the object cache, PHP support and limits, cron and more, with the fix for your host |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-sessions/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Sessions](https://github.com/aryanjasala/axle-sessions) | See every device signed in, sign out one, and limit sessions per role |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-smoke-test/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Smoke Test](https://github.com/aryanjasala/axle-smoke-test) | Check key pages after every update or deploy, see what broke and roll it back |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-trash/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Trash](https://github.com/aryanjasala/axle-trash) | Everything WordPress deletes for good goes to a trash first, and comes back with its original ID |
 | <img src="https://raw.githubusercontent.com/aryanjasala/block-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Doctor](https://github.com/aryanjasala/block-doctor) | Scan the site for broken blocks and fix them in bulk, with undo. See which posts use each block before you switch a plugin off |
 | <img src="https://raw.githubusercontent.com/aryanjasala/role-right-sizer/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Role Right-Sizer](https://github.com/aryanjasala/role-right-sizer) | Recommends the smallest role each user needs, from what they actually do |
 | <img src="https://raw.githubusercontent.com/aryanjasala/update-rehearsal/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Update Rehearsal](https://github.com/aryanjasala/update-rehearsal) | Try plugin, theme, core and PHP updates, a new plugin, or life without one, on a disposable copy of your site in WordPress Playground first |
-| <img src="https://raw.githubusercontent.com/aryanjasala/axle-sessions/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Sessions](https://github.com/aryanjasala/axle-sessions) | See every device signed in, sign out one, and limit sessions per role |
 
 ## License
 
