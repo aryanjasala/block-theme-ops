@@ -359,8 +359,8 @@ class Importer {
 	 * Writes the chosen items into the database, keeping a backup of everything it changes.
 	 *
 	 * @param array    $payload From read_zip().
-	 * @param string[] $keys    Item keys to import (`parts/header`, `styles`). Empty means every new or changed item.
-	 * @param array    $options `confirm_theme` to import a zip made for a related theme, `check_caps` to check each post's capability.
+	 * @param string[] $keys    Item keys to import (`parts/header`, `styles`). Empty means every new item and every changed one that this site has not customized.
+	 * @param array    $options `confirm_theme` to import a zip made for a related theme, `check_caps` to check each post's capability, `all` to import the items this site customized too when no keys are given.
 	 * @return array{backup: int, created: string[], updated: string[], notes: array}|\WP_Error
 	 */
 	public function apply( array $payload, array $keys = array(), array $options = array() ) {
@@ -375,16 +375,25 @@ class Importer {
 			return new \WP_Error( 'block_theme_ops_confirm_theme', sprintf( __( 'This zip is for the theme %1$s, not the active theme, %2$s. Confirm that they belong together to import it.', 'block-theme-ops' ), $plan['theme'], $plan['stylesheet'] ) );
 		}
 
+		// With no keys the preview's own default applies: an item the live site changed on its own is left alone unless `all` is set.
+		$all     = ! empty( $options['all'] );
 		$entries = array_values(
 			array_filter(
 				$plan['entries'],
-				static function ( array $entry ) use ( $keys ): bool {
-					return in_array( $entry['status'], array( self::NEW, self::CHANGED ), true ) && ( ! $keys || in_array( $entry['key'], $keys, true ) );
+				static function ( array $entry ) use ( $keys, $all ): bool {
+					if ( ! in_array( $entry['status'], array( self::NEW, self::CHANGED ), true ) ) {
+						return false;
+					}
+					if ( $keys ) {
+						return in_array( $entry['key'], $keys, true );
+					}
+
+					return $all || ! ( self::CHANGED === $entry['status'] && $entry['customized'] );
 				}
 			)
 		);
 		if ( ! $entries ) {
-			return new \WP_Error( 'block_theme_ops_nothing', __( 'There is nothing to import: every chosen item is the same as on this site.', 'block-theme-ops' ) );
+			return new \WP_Error( 'block_theme_ops_nothing', __( 'There is nothing to import: every chosen item is the same as on this site, or has its own change here and was not chosen.', 'block-theme-ops' ) );
 		}
 
 		$check = ! empty( $options['check_caps'] );
@@ -446,10 +455,11 @@ class Importer {
 	 * Puts back what an import wrote: created items are deleted, changed items get their old content.
 	 * An item someone changed again since the import is left alone and listed.
 	 *
-	 * @param array $backup A backup made by apply().
+	 * @param array $backup     A backup made by apply().
+	 * @param bool  $check_caps Whether to check `edit_post` on each post. A post the user may not change is left alone and listed.
 	 * @return array{undone: string[], skipped: array<string, string>}|\WP_Error
 	 */
-	public function undo( array $backup ) {
+	public function undo( array $backup, bool $check_caps = false ) {
 		if ( ( $backup['undo_until'] ?? 0 ) <= time() ) {
 			return new \WP_Error( 'block_theme_ops_expired', __( 'This import is too old to undo.', 'block-theme-ops' ) );
 		}
@@ -462,6 +472,10 @@ class Importer {
 
 			if ( ! $post instanceof \WP_Post ) {
 				$skipped[ $key ] = __( 'It no longer exists.', 'block-theme-ops' );
+				continue;
+			}
+			if ( $check_caps && ! current_user_can( 'edit_post', $post->ID ) ) {
+				$skipped[ $key ] = __( 'You are not allowed to change it.', 'block-theme-ops' );
 				continue;
 			}
 			if ( ! self::same_content( (string) $record['post_type'], (string) $post->post_content, (string) $record['after'] ) ) {
@@ -483,7 +497,7 @@ class Importer {
 		}
 
 		if ( ! $undone && $skipped ) {
-			return new \WP_Error( 'block_theme_ops_cannot_undo', __( 'Nothing could be undone: every item was changed again since the import.', 'block-theme-ops' ) );
+			return new \WP_Error( 'block_theme_ops_cannot_undo', __( 'Nothing could be undone: every item was changed again since the import, or you may not change it.', 'block-theme-ops' ) );
 		}
 
 		Operations::clean_styles_cache();
