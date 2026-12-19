@@ -228,7 +228,7 @@ test.describe( 'Block Theme Ops merge', () => {
 	} );
 	test( 'a waiting theme update is previewed before it is applied, and nothing changes', async ( { page, rest } ) => {
 		const id = await customize( rest, 'template-parts', 'header', editedHeader() );
-		await customize( rest, 'templates', 'index', themeFile( 'templates/index.html' ) );
+		await customize( rest, 'templates', 'index', themeFile( 'templates/index.html' ).replace( 'Latest from the bakery', 'News from the bakery' ) );
 		const packaged = themeFile( 'parts/header.html' ).replace( ...NAV_DEPLOY );
 		offerUpdate( { 'parts/header.html': packaged, 'templates/index.html': themeFile( 'templates/index.html' ), 'functions.php': '<?php // not read' } );
 
