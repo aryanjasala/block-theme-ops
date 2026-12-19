@@ -38,6 +38,7 @@ final class SettingsTest extends TestCase {
 				'repo'   => 'github.com/acme/site',
 				'branch' => 'bad..branch',
 				'notify' => '1',
+				'auto_merge' => '1',
 				'token'  => ' abc ',
 				'nope'   => 'ignored',
 			)
@@ -46,6 +47,7 @@ final class SettingsTest extends TestCase {
 		$this->assertSame(
 			array(
 				'notify' => true,
+				'auto_merge' => true,
 				'repo'   => 'acme/site',
 				'branch' => 'main',
 				'path'   => '',
