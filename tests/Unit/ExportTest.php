@@ -97,6 +97,22 @@ final class ExportTest extends PluginTestCase {
 		$this->assertCount( 3, $theme_json['settings']['color']['palette'] );
 	}
 
+	public function test_a_change_request_item_exports_its_own_content_without_a_post(): void {
+		$request = ( new \AryanX\Axle\BlockThemeOps\Requests() )->export_item(
+			array(
+				'key'     => 'parts/header',
+				'user'    => 0,
+				'time'    => 1,
+				'content' => '<!-- wp:template-part {"slug":"logo","theme":"corner-bakery"} /--><p>Asked for</p>',
+			)
+		);
+
+		$files = $this->exporter()->files( array( $request ), 'request' );
+
+		$this->assertSame( array( 'parts/header.html' ), array_keys( $files ) );
+		$this->assertSame( "<!-- wp:template-part {\"slug\":\"logo\"} /--><p>Asked for</p>\n", $files['parts/header.html'] );
+	}
+
 	public function test_the_export_files_filter_can_add_files_but_not_leave_the_theme(): void {
 		$item = $this->header_item();
 		Filters\expectApplied( 'block_theme_ops_export_files' )->once()->with( \Mockery::type( 'array' ), array( $item ), 'pr' )->andReturnUsing(
