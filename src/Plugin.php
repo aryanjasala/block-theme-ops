@@ -236,7 +236,7 @@ final class Plugin {
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'block-theme-ops', new Command( $this->drift, $this->operations, $this->exporter, $this->backups, $this->checker, $this->importer, $this->locks, $this->merger ) );
+			\WP_CLI::add_command( 'block-theme-ops', new Command( $this->drift, $this->operations, $this->exporter, $this->backups, $this->checker, $this->importer, $this->locks, $this->merger, $this->requests ) );
 		}
 	}
 }
