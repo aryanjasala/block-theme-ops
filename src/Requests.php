@@ -45,6 +45,11 @@ final class Requests implements Service {
 			return;
 		}
 
+		// The lock refuses before the route checks who is asking, so only keep the edit of someone who could have saved it.
+		if ( ! current_user_can( 'edit_theme_options' ) ) {
+			return;
+		}
+
 		$content = $request->get_param( 'content' );
 		if ( is_array( $content ) ) {
 			$content = $content['raw'] ?? '';

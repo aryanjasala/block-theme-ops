@@ -85,6 +85,15 @@ final class RequestsTest extends PluginTestCase {
 		$this->assertSame( array(), $requests->all() );
 	}
 
+	public function test_a_visitor_who_could_not_have_saved_the_edit_leaves_no_request(): void {
+		Functions\when( 'current_user_can' )->justReturn( false );
+
+		$requests = new Requests();
+		$requests->capture( 'parts/header', new RequestsRequest( array( 'content' => '<p>x</p>' ) ) );
+
+		$this->assertSame( array(), $requests->all() );
+	}
+
 	public function test_the_filter_can_stop_a_capture(): void {
 		Filters\expectApplied( 'block_theme_ops_capture_request' )->once()->andReturn( false );
 
