@@ -120,7 +120,7 @@ final class Command {
 	 * @param Merger        $merger     Merges.
 	 * @param Requests      $requests   Change requests.
 	 * @param UpdatePreview $updates Preview of a waiting theme update.
-	 * @param AutoMerge  $auto_merge Automatic merges.
+	 * @param AutoMerge     $auto_merge Automatic merges.
 	 */
 	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Checker $checker, Importer $importer, Locks $locks, Merger $merger, Requests $requests, UpdatePreview $updates, AutoMerge $auto_merge ) {
 		$this->drift      = $drift;

@@ -136,7 +136,7 @@ final class DriftPage implements Service {
 	 * @param Merger        $merger     Merges.
 	 * @param Requests      $requests   Change requests.
 	 * @param UpdatePreview $updates Preview of a waiting theme update.
-	 * @param AutoMerge  $auto_merge Automatic merges.
+	 * @param AutoMerge     $auto_merge Automatic merges.
 	 */
 	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Settings $settings, Alerts $alerts, Importer $importer, Locks $locks, Merger $merger, Requests $requests, UpdatePreview $updates, AutoMerge $auto_merge ) {
 		$this->drift      = $drift;
@@ -1877,6 +1877,7 @@ final class DriftPage implements Service {
 				break;
 			case 'auto_merge_undo':
 				$this->handle_auto_merge_undo();
+				break;
 			case 'request_pr':
 			case 'request_dismiss':
 				$this->handle_request( $task );
