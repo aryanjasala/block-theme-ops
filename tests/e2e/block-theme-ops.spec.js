@@ -180,6 +180,24 @@ test.describe( 'Block Theme Ops', () => {
 		expect( () => wp( 'block-theme-ops', 'reset', 'templates/wp-custom-template-landing', '--yes' ) ).toThrow( /no theme file/ );
 	} );
 
+	test( 'a bulk reset that fails for one item still reports the rest, with Undo for a single reset', async ( { page, rest } ) => {
+		await customize( rest, 'template-parts', 'header', editedHeader() );
+		const created = await rest( 'POST', '/wp/v2/templates', { slug: 'wp-custom-template-landing', title: 'Landing', content: '<!-- wp:paragraph --><p>Spring sale</p><!-- /wp:paragraph -->' } );
+		expect( created.status ).toBe( 201 );
+
+		await page.goto( PAGE );
+		await page.locator( '#cb-select-all-1' ).check();
+		await page.locator( '#bto-bulk-action' ).selectOption( 'reset' );
+		await page.getByRole( 'button', { name: 'Apply' } ).click();
+		await confirmInline( page );
+
+		const notice = page.locator( '.notice-warning.bto-notice' );
+		await expect( notice ).toContainText( '1 item reset to the theme file.' );
+		await expect( notice ).toContainText( 'Not changed:' );
+		await expect( notice.getByRole( 'button', { name: 'Undo' } ) ).toBeVisible();
+		expect( report()[ 'templates/wp-custom-template-landing' ].status ).toBe( 'db-only' );
+	} );
+
 	test( 'global styles only drift when the theme changes a value the user changed too', async ( { page, rest } ) => {
 		const id = await customizeStyles( rest, { color: { background: '#f4ecdf' } } );
 		expect( report().styles ).toMatchObject( { id, status: 'customized', file: 'theme.json' } );
