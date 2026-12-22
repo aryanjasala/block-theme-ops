@@ -1820,7 +1820,7 @@ final class DriftPage implements Service {
 			unset( $back['item'] );
 		}
 
-		if ( $errors ) {
+		if ( $errors && ! $done ) {
 			$this->done( 'error', implode( ' ', $errors ), $back );
 			return;
 		}
@@ -1834,7 +1834,14 @@ final class DriftPage implements Service {
 			'unkeep' => _n( '%d item listed again.', '%d items listed again.', $done, 'block-theme-ops' ),
 		);
 
-		$this->done( 'success', sprintf( $messages[ $task ], $done ), $back, 1 === $done && $backup ? array( 'undo' => $backup ) : array() );
+		$message = sprintf( $messages[ $task ], $done );
+		if ( $errors ) {
+			// Some items were changed before another one failed: say so, and keep the Undo link.
+			/* translators: 1: what worked, 2: what failed. */
+			$message = sprintf( __( '%1$s Not changed: %2$s', 'block-theme-ops' ), $message, implode( ' ', $errors ) );
+		}
+
+		$this->done( $errors ? 'warning' : 'success', $message, $back, 1 === $done && $backup ? array( 'undo' => $backup ) : array() );
 	}
 
 	/**
