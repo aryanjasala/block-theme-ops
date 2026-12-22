@@ -1779,7 +1779,7 @@ final class DriftPage implements Service {
 	 */
 	private function handle_undo( int $backup_id, array $back ): void {
 		unset( $back['item'] );
-		$result = $this->operations->undo_change( $backup_id );
+		$result = $this->operations->undo_change( $backup_id, true );
 		if ( is_wp_error( $result ) ) {
 			$this->done( 'error', $result->get_error_message(), $back );
 			return;
