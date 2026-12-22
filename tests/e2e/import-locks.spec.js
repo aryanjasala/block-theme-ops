@@ -277,7 +277,7 @@ test.describe( 'Block Theme Ops import and locks', () => {
 		expect( () => wp( 'block-theme-ops', 'import', '/tmp/does-not-exist.zip' ) ).toThrow( /not a zip file/ );
 	} );
 
-	test( 'the import abilities preview and apply a zip (WordPress 6.9+)', async ( { rest, page } ) => {
+	test( 'the import ability previews a zip and changes nothing (WordPress 6.9+)', async ( { rest, page } ) => {
 		test.skip( '1' !== wpEval( "echo function_exists( 'wp_register_ability' ) ? 1 : 0;" ), 'The Abilities API arrived in WordPress 6.9.' );
 		await customize( rest, 'template-parts', 'header', stagingHeader() );
 		const zip = fs.readFileSync( await downloadZip( page ) ).toString( 'base64' );
@@ -286,8 +286,7 @@ test.describe( 'Block Theme Ops import and locks', () => {
 		const listed = await rest( 'GET', '/wp-abilities/v1/abilities?category=block-theme-ops' );
 		const byName = Object.fromEntries( listed.body.map( ( ability ) => [ ability.name, ability ] ) );
 		expect( byName[ 'block-theme-ops/preview-import' ].meta.annotations ).toMatchObject( { readonly: true } );
-		expect( byName[ 'block-theme-ops/apply-import' ].meta.annotations ).toMatchObject( { readonly: false, destructive: true } );
-		expect( byName[ 'block-theme-ops/undo-change' ].meta.annotations ).toMatchObject( { destructive: true } );
+		expect( byName[ 'block-theme-ops/apply-import' ] ).toBeUndefined();
 
 		const preview = await rest( 'GET', `/wp-abilities/v1/abilities/block-theme-ops/preview-import/run?input[zip]=${ encodeURIComponent( zip ) }` );
 		expect( preview.status ).toBe( 200 );
@@ -295,16 +294,8 @@ test.describe( 'Block Theme Ops import and locks', () => {
 		expect( report() ).toEqual( {} );
 
 		const applied = await rest( 'POST', '/wp-abilities/v1/abilities/block-theme-ops/apply-import/run', { input: { zip } } );
-		expect( applied.status ).toBe( 200 );
-		expect( applied.body ).toMatchObject( { created: [ 'parts/header' ], updated: [] } );
-		expect( Object.keys( report() ) ).toEqual( [ 'parts/header' ] );
-
-		const undone = await rest( 'POST', '/wp-abilities/v1/abilities/block-theme-ops/undo-change/run', { input: { backup_id: applied.body.backup_id } } );
-		expect( undone.body ).toMatchObject( { kind: 'import', undone: [ 'parts/header' ] } );
+		expect( applied.status ).toBe( 404 );
 		expect( report() ).toEqual( {} );
-
-		const bad = await rest( 'POST', '/wp-abilities/v1/abilities/block-theme-ops/apply-import/run', { input: { zip: 'AAAA' } } );
-		expect( bad.status ).toBeGreaterThanOrEqual( 400 );
 	} );
 
 	test( 'a locked template cannot be saved from the REST API, with a message, and unlocking lets it through', async ( { page, rest } ) => {
