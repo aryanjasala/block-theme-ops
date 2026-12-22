@@ -1465,8 +1465,10 @@ final class DriftPage implements Service {
 		</p>
 		<?php if ( ! $rows ) : ?>
 			<p class="axle-muted"><?php esc_html_e( 'Nothing the update changes is hidden by a Site Editor change.', 'block-theme-ops' ); ?></p>
-			<?php return; ?>
-		<?php endif; ?>
+			<?php
+			return;
+		endif;
+		?>
 		<table class="widefat striped bto-table bto-update-table">
 			<thead>
 				<tr>
