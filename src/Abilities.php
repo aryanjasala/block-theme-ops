@@ -1,6 +1,6 @@
 <?php
 /**
- * Abilities: the drift report, diffs, reset and export for AI agents and other Abilities API clients.
+ * Abilities: read-only drift report, diffs, previews and export for AI agents and other Abilities API clients.
  *
  * @package AryanX\Axle\BlockThemeOps
  */
@@ -104,15 +104,14 @@ final class Abilities implements Service {
 			self::CATEGORY,
 			array(
 				'label'       => __( 'Block Theme Ops', 'block-theme-ops' ),
-				'description' => __( 'Find Site Editor changes that override theme files, compare them, reset them and export them as theme files.', 'block-theme-ops' ),
+				'description' => __( 'Find Site Editor changes that override theme files, compare them, preview merges and imports, and export them as theme files.', 'block-theme-ops' ),
 			)
 		);
 	}
 
 	/**
-	 * Registers the abilities: read the drift report and the diff of one item,
-	 * reset to the theme file, preview and merge a theme update, export changes,
-	 * preview and apply an import, undo a change, and read and set the locks.
+	 * Registers the read-only abilities: the drift report and the diff of one item,
+	 * the merge and theme update previews, the export, the import preview and the locks.
 	 */
 	public function register_abilities(): void {
 		$permission = static function (): bool {
