@@ -862,7 +862,7 @@ final class Abilities implements Service {
 	 * @return array|\WP_Error
 	 */
 	public function undo_change( $input = null ) {
-		$result = $this->operations->undo_change( (int) ( ( (array) $input )['backup_id'] ?? 0 ) );
+		$result = $this->operations->undo_change( (int) ( ( (array) $input )['backup_id'] ?? 0 ), true );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}

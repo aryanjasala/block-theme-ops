@@ -446,10 +446,11 @@ class Importer {
 	 * Puts back what an import wrote: created items are deleted, changed items get their old content.
 	 * An item someone changed again since the import is left alone and listed.
 	 *
-	 * @param array $backup A backup made by apply().
+	 * @param array $backup     A backup made by apply().
+	 * @param bool  $check_caps Whether to check `edit_post` on each post. A post the user may not change is left alone and listed.
 	 * @return array{undone: string[], skipped: array<string, string>}|\WP_Error
 	 */
-	public function undo( array $backup ) {
+	public function undo( array $backup, bool $check_caps = false ) {
 		if ( ( $backup['undo_until'] ?? 0 ) <= time() ) {
 			return new \WP_Error( 'block_theme_ops_expired', __( 'This import is too old to undo.', 'block-theme-ops' ) );
 		}
@@ -462,6 +463,10 @@ class Importer {
 
 			if ( ! $post instanceof \WP_Post ) {
 				$skipped[ $key ] = __( 'It no longer exists.', 'block-theme-ops' );
+				continue;
+			}
+			if ( $check_caps && ! current_user_can( 'edit_post', $post->ID ) ) {
+				$skipped[ $key ] = __( 'You are not allowed to change it.', 'block-theme-ops' );
 				continue;
 			}
 			if ( ! self::same_content( (string) $record['post_type'], (string) $post->post_content, (string) $record['after'] ) ) {
@@ -483,7 +488,7 @@ class Importer {
 		}
 
 		if ( ! $undone && $skipped ) {
-			return new \WP_Error( 'block_theme_ops_cannot_undo', __( 'Nothing could be undone: every item was changed again since the import.', 'block-theme-ops' ) );
+			return new \WP_Error( 'block_theme_ops_cannot_undo', __( 'Nothing could be undone: every item was changed again since the import, or you may not change it.', 'block-theme-ops' ) );
 		}
 
 		Operations::clean_styles_cache();

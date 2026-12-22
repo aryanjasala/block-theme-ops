@@ -507,6 +507,26 @@ final class ImporterTest extends PluginTestCase {
 		$this->assertSame( $this->block( 'Someone edited it after' ), $this->posts[7]->post_content );
 	}
 
+	public function test_undo_leaves_a_post_alone_when_the_user_may_not_change_it(): void {
+		$importer = $this->importer();
+		$payload  = $this->payload();
+		\WP_Query::$queue = array_merge( \WP_Query::$queue, \WP_Query::$queue );
+		$locked   = false;
+		Functions\when( 'current_user_can' )->alias( function ( $cap, $id = 0 ) use ( &$locked ) {
+			return ! $locked || 'edit_post' !== $cap || 7 !== $id;
+		} );
+		$result   = $importer->apply( $payload );
+		$backup   = array( 'id' => $result['backup'], 'undo_until' => time() + 60 ) + $this->written[ $result['backup'] ]['meta_input'][ Backups::DATA_META ]; // phpcs:ignore
+		$written  = $this->posts[7]->post_content;
+		$locked   = true;
+
+		$undo = $importer->undo( $backup, true );
+
+		$this->assertSame( array( 'parts/footer' ), $undo['undone'] );
+		$this->assertSame( array( 'parts/header' ), array_keys( $undo['skipped'] ) );
+		$this->assertSame( $written, $this->posts[7]->post_content );
+	}
+
 	public function test_undo_refuses_an_expired_import(): void {
 		$this->assertSame( 'block_theme_ops_expired', $this->importer()->undo( array( 'id' => 1, 'undo_until' => time() - 1, 'records' => array() ) )->get_error_code() ); // phpcs:ignore
 	}
