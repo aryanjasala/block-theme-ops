@@ -10,6 +10,7 @@ namespace AryanX\Axle\BlockThemeOps\Health;
 use AryanX\Axle\BlockThemeOps\Admin\DriftPage;
 use AryanX\Axle\BlockThemeOps\Drift;
 use AryanX\Axle\BlockThemeOps\Locks;
+use AryanX\Axle\BlockThemeOps\Requests;
 use AryanX\Axle\BlockThemeOps\Service;
 
 defined( 'ABSPATH' ) || exit;
@@ -23,6 +24,8 @@ final class SiteHealth implements Service {
 	public const TEST = 'block_theme_ops';
 
 	public const LOCKS_TEST = 'block_theme_ops_locks';
+
+	public const REQUESTS_TEST = 'block_theme_ops_requests';
 
 	/**
 	 * Inventory.
@@ -39,14 +42,23 @@ final class SiteHealth implements Service {
 	private ?Locks $locks;
 
 	/**
+	 * Change requests.
+	 *
+	 * @var Requests|null
+	 */
+	private ?Requests $requests;
+
+	/**
 	 * Sets up the check.
 	 *
-	 * @param Drift      $drift Inventory.
-	 * @param Locks|null $locks Locks.
+	 * @param Drift         $drift    Inventory.
+	 * @param Locks|null    $locks    Locks.
+	 * @param Requests|null $requests Change requests.
 	 */
-	public function __construct( Drift $drift, ?Locks $locks = null ) {
-		$this->drift = $drift;
-		$this->locks = $locks;
+	public function __construct( Drift $drift, ?Locks $locks = null, ?Requests $requests = null ) {
+		$this->drift    = $drift;
+		$this->locks    = $locks;
+		$this->requests = $requests;
 	}
 
 	/**
@@ -75,7 +87,48 @@ final class SiteHealth implements Service {
 			);
 		}
 
+		if ( null !== $this->requests ) {
+			$tests['direct'][ self::REQUESTS_TEST ] = array(
+				'label' => __( 'Template change requests', 'block-theme-ops' ),
+				'test'  => array( $this, 'run_requests' ),
+			);
+		}
+
 		return $tests;
+	}
+
+	/**
+	 * Runs the requests test: edits a lock refused that nobody has dealt with yet.
+	 *
+	 * @return array Site Health result.
+	 */
+	public function run_requests(): array {
+		$base    = array(
+			'badge' => self::badge(),
+			'test'  => self::REQUESTS_TEST,
+		);
+		$count   = null === $this->requests ? 0 : count( $this->requests->all() );
+		$actions = sprintf( '<p><a href="%s">%s</a></p>', esc_url( DriftPage::url( array( 'tab' => 'locks' ) ) ), esc_html__( 'Open the change requests', 'block-theme-ops' ) );
+
+		if ( 0 === $count ) {
+			return $base + array(
+				'label'       => __( 'No template change requests are waiting', 'block-theme-ops' ),
+				'status'      => 'good',
+				'description' => '<p>' . esc_html__( 'Every edit a lock refused has been sent to Git or dismissed.', 'block-theme-ops' ) . '</p>',
+				'actions'     => $actions,
+			);
+		}
+
+		return $base + array(
+			'label'       => sprintf(
+				/* translators: %d: number of requests. */
+				_n( '%d template change request is waiting', '%d template change requests are waiting', $count, 'block-theme-ops' ),
+				$count
+			),
+			'status'      => 'recommended',
+			'description' => '<p>' . esc_html__( 'Someone edited a locked template and the save was refused. The edit is kept as a change request until you send it to your repository or dismiss it, so the work is not lost.', 'block-theme-ops' ) . '</p>',
+			'actions'     => $actions,
+		);
 	}
 
 	/**

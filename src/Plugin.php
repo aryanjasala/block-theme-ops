@@ -250,7 +250,7 @@ final class Plugin {
 			new DriftPage( $this->drift, $this->operations, $this->exporter, $this->backups, $this->settings, $this->alerts, $this->importer, $this->locks, $this->merger, $this->requests, $this->updates, $this->auto_merge ),
 			new Rest( $this->drift, $this->merger ),
 			new Notice( $this->drift, $this->alerts ),
-			new SiteHealth( $this->drift, $this->locks ),
+			new SiteHealth( $this->drift, $this->locks, $this->requests ),
 			new Privacy( $this->requests ),
 			new Abilities( $this->drift, $this->exporter, $this->importer, $this->locks, $this->merger, $this->updates ),
 		);
