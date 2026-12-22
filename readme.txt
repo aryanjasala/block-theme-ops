@@ -93,7 +93,7 @@ Right after WordPress updates the active theme, and once a day for deploys throu
 `wp block-theme-ops undo <backup>`
 `wp block-theme-ops keep <item>... [--undo]`
 `wp block-theme-ops export [<item>...] [--zip=<file>] [--pr]`
-`wp block-theme-ops import <zip> [--dry-run] [--only=<items>] [--yes]`
+`wp block-theme-ops import <zip> [--dry-run] [--only=<items>] [--all] [--yes]`
 `wp block-theme-ops lock [<item>...] [--all] [--environments=<types>]`
 `wp block-theme-ops unlock [<item>...] [--all]`
 `wp block-theme-ops locks`
@@ -138,7 +138,7 @@ Best: `define( 'BLOCK_THEME_OPS_GITHUB_TOKEN', '...' );` in wp-config.php, or an
 
 = Does import overwrite what is on the live site? =
 
-Only what you choose, and only after the preview. Items the live site changed too are not ticked for you. Every item it overwrites is backed up first, and Undo restores them all for 30 days.
+Only what you choose, and only after the preview. Items the live site changed too are not ticked for you, and WP-CLI leaves them alone unless you pass `--all` or name them with `--only`. Every item it overwrites is backed up first, and Undo restores them all for 30 days.
 
 = Can a locked template still be changed? =
 

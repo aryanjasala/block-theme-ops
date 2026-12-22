@@ -440,7 +440,11 @@ final class Abilities implements Service {
 					'items'         => array(
 						'type'        => 'array',
 						'items'       => array( 'type' => 'string' ),
-						'description' => __( 'Item keys to import, such as parts/header or styles. Default: every new or changed item.', 'block-theme-ops' ),
+						'description' => __( 'Item keys to import, such as parts/header or styles. Default: every new item and every changed item that this site has not customized.', 'block-theme-ops' ),
+					),
+					'all'           => array(
+						'type'        => 'boolean',
+						'description' => __( 'With no items given, also import the items this site customized itself.', 'block-theme-ops' ),
 					),
 					'confirm_theme' => array(
 						'type'        => 'boolean',
@@ -840,6 +844,7 @@ final class Abilities implements Service {
 			array_map( 'strval', (array) ( $input['items'] ?? array() ) ),
 			array(
 				'confirm_theme' => ! empty( $input['confirm_theme'] ),
+				'all'           => ! empty( $input['all'] ),
 				'check_caps'    => true,
 			)
 		);

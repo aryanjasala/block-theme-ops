@@ -1,6 +1,6 @@
 # Reference
 
-## Status
+## How the status is decided
 
 Every template, template part and global styles post saved in the Site Editor for the active theme is an item. Customized plugin templates (such as WooCommerce's) and the empty global styles post core creates when the Site Editor opens are left out.
 
@@ -223,7 +223,7 @@ On WordPress 6.9 and later, Block Theme Ops registers [abilities](https://develo
 | `block-theme-ops/export-changes` | Read-only. The theme files for `items`, by path. Default: every item that is not identical |
 | `block-theme-ops/reset-to-theme` | Destructive. Resets one `item`, or every identical one with `identical: true`, keeping backups. Returns the backup IDs and when the undo window ends |
 | `block-theme-ops/preview-import` | Read-only. Reads a `zip` (base64) and says what an import would change: each item is new, changed, identical or for another theme, with the navigation menus and media this site lacks. Changes nothing |
-| `block-theme-ops/apply-import` | Destructive. Imports the `zip` (base64), all new and changed items or the keys in `items`, with `confirm_theme` for a child or parent theme. Returns the backup ID and when the undo window ends |
+| `block-theme-ops/apply-import` | Destructive. Imports the `zip` (base64), the keys in `items` or, with none, every new item and every changed item this site has not customized (`all` adds the customized ones), with `confirm_theme` for a child or parent theme. Returns the backup ID and when the undo window ends |
 | `block-theme-ops/undo-change` | Destructive. Undoes a reset, a merge or an import from its `backup_id` |
 | `block-theme-ops/get-locks` | Read-only. What is locked, where it is enforced, and whether it is enforced on this site |
 | `block-theme-ops/set-locks` | Changes the locks, nothing else (idempotent, not destructive). Input: `lock`, `unlock`, `all`, `environments`. Needs the lock capability |
@@ -239,7 +239,7 @@ wp block-theme-ops reset <item>... [--yes]
 wp block-theme-ops reset --identical [--yes]
 wp block-theme-ops merge <item> [--dry-run] [--ours=<ids>] [--theirs=<ids>] [--all-ours] [--all-theirs] [--yes]
 wp block-theme-ops undo <backup>
-wp block-theme-ops import <zip> [--dry-run] [--only=<items>] [--confirm-theme] [--yes] [--format=table|csv|json|yaml|count]
+wp block-theme-ops import <zip> [--dry-run] [--only=<items>] [--all] [--confirm-theme] [--yes] [--format=table|csv|json|yaml|count]
 wp block-theme-ops locks [--format=table|csv|json|yaml|count]
 wp block-theme-ops lock [<item>...] [--all] [--environments=<types>]
 wp block-theme-ops unlock [<item>...] [--all]
