@@ -387,6 +387,34 @@ test.describe( 'Block Theme Ops import and locks', () => {
 		expect( refused.body ).toMatchObject( { message: 'Ask the platform team.', data: { link: 'https://git.example/team/theme' } } );
 	} );
 
+	test( 'WP-CLI import without --only leaves items customized here alone unless --all is given', async ( { rest, page } ) => {
+		await customize( rest, 'template-parts', 'header', stagingHeader() );
+		await customize( rest, 'templates', 'index', stagingIndex() );
+		const zip = putZip( await downloadZip( page ) );
+		resetState();
+		// This site has its own header, which differs from the one in the zip.
+		await customize( rest, 'template-parts', 'header', themeFile( 'parts/header.html' ).replace( 'Fresh bread every morning.', 'Local edit.' ) );
+
+		wp( 'block-theme-ops', 'import', zip, '--yes' );
+		expect( wp( 'post', 'list', '--post_type=wp_template_part', '--field=post_content' ) ).toContain( 'Local edit.' );
+		expect( report()[ 'templates/index' ] ).toBeDefined();
+
+		wp( 'block-theme-ops', 'import', zip, '--all', '--yes' );
+		expect( wp( 'post', 'list', '--post_type=wp_template_part', '--field=post_content' ) ).toContain( 'and coffee' );
+	} );
+
+	test( 'a locked item is also refused when PHP saves it, and this plugin still can', async ( { rest } ) => {
+		const id = await customize( rest, 'template-parts', 'header', stagingHeader() );
+		wp( 'block-theme-ops', 'lock', 'parts/header', `--environments=${ ALL_ENVIRONMENTS }` );
+
+		const out = wpEval( `echo (int) wp_update_post( array( 'ID' => ${ id }, 'post_content' => '<!-- wp:paragraph --><p>Sneaky</p><!-- /wp:paragraph -->' ) );` );
+		expect( out.trim() ).toBe( '0' );
+		expect( wp( 'post', 'get', String( id ), '--field=post_content' ) ).toContain( 'and coffee' );
+
+		wp( 'block-theme-ops', 'reset', 'parts/header', '--yes' );
+		expect( wp( 'post', 'list', '--post_type=wp_template_part', '--format=count' ) ).toBe( '0' );
+	} );
+
 	test( 'reset, import and Undo still work on locked items', async ( { page, rest } ) => {
 		const id = await customize( rest, 'template-parts', 'header', stagingHeader() );
 		const zip = putZip( await downloadZip( page ) );

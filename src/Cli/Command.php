@@ -20,6 +20,7 @@ use AryanX\Axle\BlockThemeOps\Locks;
 use AryanX\Axle\BlockThemeOps\Merger;
 use AryanX\Axle\BlockThemeOps\Operations;
 use AryanX\Axle\BlockThemeOps\Requests;
+use AryanX\Axle\BlockThemeOps\UpdatePreview;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -92,6 +93,13 @@ final class Command {
 	private Requests $requests;
 
 	/**
+	 * Preview of a waiting theme update.
+	 *
+	 * @var UpdatePreview
+	 */
+	private UpdatePreview $updates;
+
+	/**
 	 * Sets up the command.
 	 *
 	 * @param Drift      $drift      Inventory.
@@ -103,8 +111,9 @@ final class Command {
 	 * @param Locks      $locks      Locks.
 	 * @param Merger     $merger     Merges.
 	 * @param Requests   $requests   Change requests.
+	 * @param UpdatePreview $updates Preview of a waiting theme update.
 	 */
-	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Checker $checker, Importer $importer, Locks $locks, Merger $merger, Requests $requests ) {
+	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Checker $checker, Importer $importer, Locks $locks, Merger $merger, Requests $requests, UpdatePreview $updates ) {
 		$this->drift      = $drift;
 		$this->operations = $operations;
 		$this->exporter   = $exporter;
@@ -114,6 +123,7 @@ final class Command {
 		$this->importer   = $importer;
 		$this->locks      = $locks;
 		$this->requests   = $requests;
+		$this->updates    = $updates;
 	}
 
 	/**
@@ -378,6 +388,57 @@ final class Command {
 	}
 
 	/**
+	 * Shows what a waiting theme update would hide, before it is applied.
+	 *
+	 * Downloads the update package WordPress offers for the active theme (or its parent) into the temporary folder, reads its templates and compares them with the Site Editor changes, as a merge would. Nothing is installed or changed.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<theme>]
+	 * : Theme folder name. Default: the first waiting update of the active theme or its parent.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json, yaml or count.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp block-theme-ops preview-update
+	 *     wp block-theme-ops preview-update twentytwentyfive --format=json
+	 *
+	 * @subcommand preview-update
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function preview_update( array $args, array $assoc_args ): void {
+		$updates = $this->updates->updates();
+		if ( ! $updates ) {
+			\WP_CLI::error( 'No update is waiting for the active theme or its parent. Run wp theme update --all --dry-run to refresh the list.' );
+		}
+
+		$theme = isset( $args[0] ) ? (string) $args[0] : (string) array_key_first( $updates );
+		$done  = $this->updates->preview( $theme );
+		if ( is_wp_error( $done ) ) {
+			\WP_CLI::error( $done->get_error_message() );
+		}
+
+		$rows = array();
+		foreach ( $done['rows'] as $row ) {
+			$rows[] = array(
+				'key'       => $row['key'],
+				'outcome'   => $row['outcome'],
+				'conflicts' => $row['conflicts'],
+				'applied'   => $row['applied'],
+			);
+		}
+		\WP_CLI::log( sprintf( '%s %s to %s. The update leaves %d item(s) alone.', $done['name'], $done['version'], $done['new_version'], $done['unchanged'] ) );
+		$this->print_rows( $rows, (string) ( $assoc_args['format'] ?? 'table' ), array( 'key', 'outcome', 'conflicts', 'applied' ) );
+	}
+
+	/**
 	 * Undoes a reset, a merge or an import from its backup.
 	 *
 	 * ## OPTIONS
@@ -424,7 +485,10 @@ final class Command {
 	 * : Show what would change and write nothing.
 	 *
 	 * [--only=<items>]
-	 * : Comma-separated item keys to import, such as parts/header,styles. Default: every new or changed item.
+	 * : Comma-separated item keys to import, such as parts/header,styles. Default: every new item and every changed item that this site has not customized.
+	 *
+	 * [--all]
+	 * : Also import the items this site customized itself, when --only is not given.
 	 *
 	 * [--confirm-theme]
 	 * : Import a zip made for a child or parent of the active theme.
@@ -486,11 +550,12 @@ final class Command {
 			return;
 		}
 
+		$all  = ! empty( $assoc_args['all'] );
 		$todo = count(
 			array_filter(
 				$rows,
-				static function ( array $row ): bool {
-					return in_array( $row['status'], array( Importer::NEW, Importer::CHANGED ), true );
+				static function ( array $row ) use ( $only, $all ): bool {
+					return in_array( $row['status'], array( Importer::NEW, Importer::CHANGED ), true ) && ( $only || $all || 'yes' !== $row['customized'] || Importer::CHANGED !== $row['status'] );
 				} 
 			) 
 		);
@@ -500,7 +565,14 @@ final class Command {
 		}
 
 		\WP_CLI::confirm( sprintf( 'Import %d item(s)? Each one it overwrites is backed up first.', $todo ), $assoc_args );
-		$result = $this->importer->apply( $payload, $only, array( 'confirm_theme' => ! empty( $assoc_args['confirm-theme'] ) ) );
+		$result = $this->importer->apply(
+			$payload,
+			$only,
+			array(
+				'confirm_theme' => ! empty( $assoc_args['confirm-theme'] ),
+				'all'           => ! empty( $assoc_args['all'] ),
+			)
+		);
 		if ( is_wp_error( $result ) ) {
 			\WP_CLI::error( $result->get_error_message() );
 		}

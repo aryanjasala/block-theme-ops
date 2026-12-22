@@ -18,8 +18,10 @@ defined( 'ABSPATH' ) || exit;
  * Refuses Site Editor saves of chosen templates, template parts and the
  * global styles, on the environments you pick (production by default).
  *
- * The refusal is on the REST routes the Site Editor saves through. Reset,
- * import and Undo of this plugin write through PHP, so they are not blocked.
+ * The refusal is on the REST routes the Site Editor saves through, and on
+ * wp_insert_post() and wp_update_post() for the same items, so another plugin
+ * or WP-CLI cannot write them either. Reset, import, merge and Undo of this
+ * plugin write through PHP with the locks set aside, so they are not blocked.
  */
 class Locks implements Service {
 
@@ -29,6 +31,13 @@ class Locks implements Service {
 	 * Environment types WordPress knows.
 	 */
 	public const ENVIRONMENTS = array( 'production', 'staging', 'development', 'local' );
+
+	/**
+	 * How many of this plugin's own writes are running. Above zero, the write guard stands aside.
+	 *
+	 * @var int
+	 */
+	private static int $internal = 0;
 
 	/**
 	 * Navigation menus used by locked items, read once per request.
@@ -67,7 +76,23 @@ class Locks implements Service {
 	 */
 	public function register(): void {
 		add_filter( 'rest_request_before_callbacks', array( $this, 'check_request' ), 10, 3 );
+		add_filter( 'wp_insert_post_empty_content', array( $this, 'check_write' ), 10, 2 );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor' ) );
+	}
+
+	/**
+	 * Runs this plugin's own write (a reset, a merge, an import, an Undo) with the write guard set aside.
+	 *
+	 * @param callable $write What to run.
+	 * @return mixed What the callable returns.
+	 */
+	public static function internal( callable $write ) {
+		++self::$internal;
+		try {
+			return $write();
+		} finally {
+			--self::$internal;
+		}
 	}
 
 	/**
@@ -494,6 +519,113 @@ class Locks implements Service {
 				'link'   => $link,
 			)
 		);
+	}
+
+	/**
+	 * Refuses a write of a locked item from PHP, such as another plugin calling wp_update_post().
+	 *
+	 * Hooked on `wp_insert_post_empty_content`, the one filter that lets wp_insert_post() give up cleanly
+	 * (it returns 0, or a WP_Error when asked for one). Saves through REST are refused earlier, with a
+	 * clear message; this closes the other doors.
+	 *
+	 * @param mixed $refuse Whether wp_insert_post() should already refuse.
+	 * @param mixed $postarr The post data, with `ID`, `post_type` and `post_name`.
+	 * @return mixed
+	 */
+	public function check_write( $refuse, $postarr ) {
+		if ( $refuse || self::$internal > 0 || ! is_array( $postarr ) ) {
+			return $refuse;
+		}
+
+		$key = $this->write_target( $postarr );
+		if ( '' === $key ) {
+			return $refuse;
+		}
+
+		/**
+		 * Filters whether a write of a locked item from PHP is refused. Return false to let one through, say a deploy script that you trust.
+		 *
+		 * @param bool   $refuse   Default true.
+		 * @param string $key      Item key.
+		 * @param array  $postarr  The post data.
+		 */
+		if ( ! apply_filters( 'block_theme_ops_lock_refuse_write', true, $key, $postarr ) ) {
+			return $refuse;
+		}
+
+		/**
+		 * Fires when a write of a locked item from PHP (not the REST API) is refused.
+		 *
+		 * @param string $key     Item key.
+		 * @param array  $postarr The post data.
+		 */
+		do_action( 'block_theme_ops_write_blocked', $key, $postarr );
+
+		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\WP_CLI' ) ) {
+			\WP_CLI::warning( $this->message( $key ) );
+		}
+
+		return true;
+	}
+
+	/**
+	 * The key of the locked item a post write would change, or an empty string.
+	 *
+	 * @param array $postarr Post data.
+	 * @return string
+	 */
+	private function write_target( array $postarr ): string {
+		$type = (string) ( $postarr['post_type'] ?? '' );
+		$id   = (int) ( $postarr['ID'] ?? 0 );
+		$post = $id > 0 ? get_post( $id ) : null;
+		if ( $post instanceof \WP_Post ) {
+			$type = $post->post_type;
+		}
+
+		if ( ! $this->any() ) {
+			return '';
+		}
+
+		if ( 'wp_navigation' === $type ) {
+			$key = $id > 0 && $this->enforced() ? ( $this->navigation_ids()[ $id ] ?? '' ) : '';
+			if ( '' === $key ) {
+				return '';
+			}
+			$override = self::override_capability();
+
+			return '' !== $override && current_user_can( $override ) ? '' : $key;
+		}
+
+		if ( ! in_array( $type, array( Themes::TEMPLATE, Themes::TEMPLATE_PART, Themes::GLOBAL_STYLES ), true ) ) {
+			return '';
+		}
+
+		$slug = '';
+		if ( Themes::GLOBAL_STYLES === $type && $id <= 0 ) {
+			// WordPress creates the empty global styles post by itself the first time anything reads it.
+			return '';
+		}
+		if ( Themes::GLOBAL_STYLES !== $type ) {
+			$slug = $post instanceof \WP_Post ? $post->post_name : (string) ( $postarr['post_name'] ?? '' );
+			if ( '' === $slug ) {
+				return '';
+			}
+		}
+
+		// Only the active theme's items: a template of another theme is not locked.
+		$theme = '';
+		if ( $post instanceof \WP_Post ) {
+			$terms = get_the_terms( $post, 'wp_theme' );
+			$theme = is_array( $terms ) && isset( $terms[0]->name ) ? (string) $terms[0]->name : '';
+		} elseif ( isset( $postarr['tax_input']['wp_theme'] ) ) {
+			$given = $postarr['tax_input']['wp_theme'];
+			$theme = (string) ( is_array( $given ) ? reset( $given ) : $given );
+		}
+		if ( '' !== $theme && $theme !== $this->themes->stylesheet() ) {
+			return '';
+		}
+
+		return $this->blocks( $type, $slug ) ? Drift::key( $type, $slug ) : '';
 	}
 
 	/**

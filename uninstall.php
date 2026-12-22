@@ -18,6 +18,7 @@ function block_theme_ops_uninstall_site(): void {
 	delete_option( 'block_theme_ops_locks' );
 	delete_option( 'block_theme_ops_requests' );
 	wp_clear_scheduled_hook( 'block_theme_ops_check' );
+	wp_clear_scheduled_hook( 'block_theme_ops_check_after_update' );
 
 	foreach ( array( '_block_theme_ops_snapshot', '_block_theme_ops_kept', '_block_theme_ops_editor', '_block_theme_ops_notified' ) as $block_theme_ops_key ) {
 		delete_post_meta_by_key( $block_theme_ops_key );

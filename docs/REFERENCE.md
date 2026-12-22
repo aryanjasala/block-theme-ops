@@ -1,6 +1,6 @@
 # Reference
 
-## Status
+## How the status is decided
 
 Every template, template part and global styles post saved in the Site Editor for the active theme is an item. Customized plugin templates (such as WooCommerce's) and the empty global styles post core creates when the Site Editor opens are left out.
 
@@ -57,9 +57,25 @@ Applying takes one backup (kind `merge`) and writes the merged markup. The snaps
 
 In the Site Editor, opening such a template or part shows a notice with **See what the theme changed** (the theme's own diff, in a dialog), **Merge** and **Reset**. The notice reads `GET /wp-json/block-theme-ops/v1/drift?type=wp_template_part&slug=header`, which answers only people who can edit that post, and says `drifted: false` to everyone else.
 
+## Preview a theme update
+
+When WordPress has an update waiting for the active theme or its parent, a **Theme update** tab appears. **Preview what it would hide** downloads the update package (the address WordPress already holds for it) into the temporary folder, reads only `templates/*.html`, `parts/*.html` and `theme.json` from it, deletes the download, and compares them with each Site Editor change the way Merge does. Nothing is installed or changed. It is the same on the command line (`wp block-theme-ops preview-update`) and as the read-only `block-theme-ops/preview-theme-update` ability.
+
+Per item the result is one of:
+
+| Result | Meaning |
+| --- | --- |
+| Merges cleanly | The update changes the file. The site would keep ignoring it, but a merge has no conflicts |
+| Needs your choice | Both the update and your copy changed the same block |
+| Hidden, cannot merge | There is no copy from the time of your edit, so the sides cannot be told apart |
+| Your value wins / Comes through | Global styles: the update changes a value you changed too, or only values you left alone |
+| File removed | The update takes the file out of the theme. Your copy keeps being used |
+
+Items the update leaves alone are only counted. Only items the person may edit are named. Zip files, paths and sizes are checked as for an import, and the download needs the zip extension. Some themes need a licence before WordPress gets a package address: those cannot be previewed.
+
 ## Checks and alerts
 
-The theme files are checked right after WordPress updates or replaces the active theme or its parent (`upgrader_process_complete`), once a day by WP-Cron for deploys that bypass WordPress, and on `wp block-theme-ops check`. Items that went `theme-changed` since the last check, and are not kept, raise:
+The theme files are checked right after WordPress updates or replaces the active theme or its parent (`upgrader_process_complete`; on a network, every other site that uses the updated theme is asked to check within a minute), once a day by WP-Cron for deploys that bypass WordPress, and on `wp block-theme-ops check`. Items that went `theme-changed` since the last check, and are not kept, raise:
 
 - a notice for everyone with the capability on the Dashboard, Themes, Site Editor and Updates screens (`block_theme_ops_notice_screens`), and a count on the Block Theme Ops menu, until they are reset, kept or dismissed
 - a Site Health recommendation
@@ -113,7 +129,7 @@ Locks stop Site Editor saves of templates that are deployed from your theme repo
 - Locks are enforced on the environments you tick, by the environment type Axle reports (`axle_environment_type`, which starts as `wp_get_environment_type()`). Staging Guard answers that filter on a copy it marks as staging, so a copy of production is free to edit even though core still says production there. Production only is the default. Set `WP_ENVIRONMENT_TYPE` in wp-config.php.
 - A **navigation menu** (`wp_navigation` post) that a locked template or part shows, directly or through a template part it includes, is locked with it: its REST route (`/wp/v2/navigation/<id>`) refuses writes and deletes with the same error, and the Site Editor shows the lock notice when the menu is open. Other menus stay open.
 - Nobody can override a lock by default. Turn the lock off on the Locks tab, or give a role the `block_theme_ops_lock_override_capability` capability. Managing locks needs `edit_theme_options` (`block_theme_ops_lock_capability`).
-- Reset, Import and Undo of this plugin write through PHP, not REST, so locks never block them. A lock stops new saves; a copy saved earlier stays until it is reset, and Site Health says so.
+- A write from PHP is refused too (`wp_insert_post()` and `wp_update_post()` return 0 or an error, WP-CLI prints the lock message), for the same items, so another plugin or `wp post update` cannot get round a lock. `block_theme_ops_lock_refuse_write` lets a trusted write through. Reset, Import, Merge and Undo of this plugin set the locks aside while they write, so locks never block them. A lock stops new saves; a copy saved earlier stays until it is reset, and Site Health says so.
 - It works next to Axle Read-Only Mode: a freeze refuses writes of every kind, a lock refuses these items only, and both answer with a clear error.
 
 ## Hooks
@@ -123,6 +139,15 @@ Locks stop Site Editor saves of templates that are deployed from your theme repo
 | `block_theme_ops_capability` | filter | `( string $capability )`. Who may use Block Theme Ops and the abilities. Default `edit_theme_options` |
 | `block_theme_ops_post_types` | filter | `( string[] $post_types )`. Tracked types. Default `wp_template`, `wp_template_part`, `wp_global_styles`. Other types are dropped |
 | `block_theme_ops_status` | filter | `( string $status, array $item )`. Change one item's status. `db-only` is only allowed for items without a file, and the other statuses only for items with one |
+| `block_theme_ops_network_check_limit` | filter | `( int $limit )`. On a network, how many sites a theme update asks to check right away. Default 200, kept between 0 and 5000. 0 turns it off |
+| `block_theme_ops_check_after_update` cron event | One check on a site after a network theme update |
+| `block_theme_ops_update_preview_updates` | filter | `( array $updates )`. The theme updates that can be previewed, theme folder to `theme`, `name`, `version`, `new_version` and `package`. Default what WordPress knows for the active theme and its parent |
+| `block_theme_ops_update_preview_package` | filter | `( string $package, string $theme, array $update )`. The address the package is downloaded from |
+| `block_theme_ops_update_preview_timeout` | filter | `( int $seconds, string $theme )`. How long to wait for the download. Default 60, kept between 10 and 300 |
+| `block_theme_ops_update_preview_max_size` | filter | `( int $bytes, string $theme )`. Largest package read. Default 64 MiB, kept between 1 MiB and 512 MiB |
+| `block_theme_ops_update_preview_ttl` | filter | `( int $seconds )`. How long a preview is kept. Default 30 minutes, kept between 1 minute and a day |
+| `block_theme_ops_update_preview_rows` | filter | `( array[] $rows, string $theme )`. The rows of a preview: `key`, `id`, `title`, `type`, `outcome`, `conflicts`, `applied` |
+| `block_theme_ops_update_previewed` | action | `( array $result )`. A theme update was previewed. `rows` and `unchanged` |
 | `block_theme_ops_check_schedule` | filter | `( string $recurrence )`. How often the scheduled check runs. Default `daily`. Must be a schedule from `wp_get_schedules()` |
 | `block_theme_ops_notify_recipients` | filter | `( string[] $emails, array[] $items )`. Who gets the email. Default the site admin email |
 | `block_theme_ops_notify_email` | filter | `( array $email, array[] $items )`. `to`, `subject`, `message` and `headers` before `wp_mail()`. An empty subject or message sends nothing |
@@ -169,6 +194,8 @@ Locks stop Site Editor saves of templates that are deployed from your theme repo
 | `block_theme_ops_imported` | action | `( array $result, array $plan )`. Items were imported. `$result` has `backup`, `created`, `updated` and `notes` |
 | `block_theme_ops_import_undone` | action | `( array $result, array $backup )`. An import was undone. `undone` and `skipped` (key => reason) |
 | `block_theme_ops_locks_changed` | action | `( array $new, array $old )`. The locks changed |
+| `block_theme_ops_write_blocked` | action | `( string $key, array $postarr )`. A write of a locked item from PHP was refused |
+| `block_theme_ops_lock_refuse_write` | filter | `( bool $refuse, string $key, array $postarr )`. Return false to let a write of a locked item from PHP through. Default true |
 | `block_theme_ops_save_blocked` | action | `( string $key, WP_REST_Request $request )`. A save of a locked item was refused |
 | `block_theme_ops_capture_request` | filter | `( bool $keep, string $key, string $content )`. Return false to not keep a refused edit as a change request. Default true |
 | `block_theme_ops_request_limit` | filter | `( int $limit )`. How many change requests are kept, oldest dropped first. Default 20, between 1 and 100 |
@@ -226,11 +253,12 @@ On WordPress 6.9 and later, Block Theme Ops registers [abilities](https://develo
 | `block-theme-ops/get-drift-report` | Read-only. Every item with its status, and the counts. Input: `status`, `include_kept` |
 | `block-theme-ops/get-item-diff` | Read-only. The three versions of one `item` and unified diffs: `reset` (file now to database), `theme_changes` (snapshot to file now) and `customization` (snapshot to database) |
 | `block-theme-ops/preview-merge` | Read-only. For one `item` whose theme file changed after it was customized: the changes that merge on their own, the conflicts that need a choice (pass `choices`, conflict ID to `ours` or `theirs`) and the merged markup. Changes nothing |
+| `block-theme-ops/preview-theme-update` | Read-only. For the active theme or its parent, when an update is waiting: downloads the package into the temporary folder, reads its templates, parts and theme.json, and says for each Site Editor change you may edit whether the update merges cleanly, needs choices or cannot merge. Installs nothing |
 | `block-theme-ops/merge-theme-update` | Destructive. Saves that merge after a backup. Every conflict needs a choice in `choices`. Returns the backup ID and when the undo window ends |
 | `block-theme-ops/export-changes` | Read-only. The theme files for `items`, by path. Default: every item that is not identical |
 | `block-theme-ops/reset-to-theme` | Destructive. Resets one `item`, or every identical one with `identical: true`, keeping backups. Returns the backup IDs and when the undo window ends |
 | `block-theme-ops/preview-import` | Read-only. Reads a `zip` (base64) and says what an import would change: each item is new, changed, identical or for another theme, with the navigation menus and media this site lacks. Changes nothing |
-| `block-theme-ops/apply-import` | Destructive. Imports the `zip` (base64), all new and changed items or the keys in `items`, with `confirm_theme` for a child or parent theme. Returns the backup ID and when the undo window ends |
+| `block-theme-ops/apply-import` | Destructive. Imports the `zip` (base64), the keys in `items` or, with none, every new item and every changed item this site has not customized (`all` adds the customized ones), with `confirm_theme` for a child or parent theme. Returns the backup ID and when the undo window ends |
 | `block-theme-ops/undo-change` | Destructive. Undoes a reset, a merge or an import from its `backup_id` |
 | `block-theme-ops/get-locks` | Read-only. What is locked, where it is enforced, and whether it is enforced on this site |
 | `block-theme-ops/set-locks` | Changes the locks, nothing else (idempotent, not destructive). Input: `lock`, `unlock`, `all`, `environments`. Needs the lock capability |
@@ -245,8 +273,9 @@ wp block-theme-ops diff <item> [--against=file|theme|snapshot]
 wp block-theme-ops reset <item>... [--yes]
 wp block-theme-ops reset --identical [--yes]
 wp block-theme-ops merge <item> [--dry-run] [--ours=<ids>] [--theirs=<ids>] [--all-ours] [--all-theirs] [--yes]
+wp block-theme-ops preview-update [<theme>] [--format=table|csv|json|yaml|count]
 wp block-theme-ops undo <backup>
-wp block-theme-ops import <zip> [--dry-run] [--only=<items>] [--confirm-theme] [--yes] [--format=table|csv|json|yaml|count]
+wp block-theme-ops import <zip> [--dry-run] [--only=<items>] [--all] [--confirm-theme] [--yes] [--format=table|csv|json|yaml|count]
 wp block-theme-ops locks [--format=table|csv|json|yaml|count]
 wp block-theme-ops lock [<item>...] [--all] [--environments=<types>]
 wp block-theme-ops unlock [<item>...] [--all]

@@ -111,6 +111,13 @@ final class Plugin {
 	private Merger $merger;
 
 	/**
+	 * Preview of a waiting theme update.
+	 *
+	 * @var UpdatePreview
+	 */
+	private UpdatePreview $updates;
+
+	/**
 	 * Starts the plugin. Runs on `plugins_loaded`.
 	 */
 	public static function boot(): void {
@@ -143,6 +150,7 @@ final class Plugin {
 		$this->locks      = new Locks( $themes, $this->settings );
 		$this->requests   = new Requests();
 		$this->merger     = new Merger( $this->drift, $this->backups, $this->snapshots, $this->alerts );
+		$this->updates    = new UpdatePreview( $this->drift );
 		$this->operations = new Operations( $this->drift, $this->backups, $this->snapshots, $this->alerts, $this->importer, $this->merger );
 		$this->exporter   = new Exporter( $this->drift, $this->settings );
 		$this->checker    = new Checker( $this->drift, $this->snapshots, $this->backups, $this->alerts, $this->settings );
@@ -194,6 +202,15 @@ final class Plugin {
 	}
 
 	/**
+	 * Preview of a waiting theme update, for other plugins.
+	 *
+	 * @return UpdatePreview
+	 */
+	public function updates(): UpdatePreview {
+		return $this->updates;
+	}
+
+	/**
 	 * Locks, for other plugins.
 	 *
 	 * @return Locks
@@ -221,12 +238,12 @@ final class Plugin {
 			$this->checker,
 			$this->locks,
 			$this->requests,
-			new DriftPage( $this->drift, $this->operations, $this->exporter, $this->backups, $this->settings, $this->alerts, $this->importer, $this->locks, $this->merger, $this->requests ),
+			new DriftPage( $this->drift, $this->operations, $this->exporter, $this->backups, $this->settings, $this->alerts, $this->importer, $this->locks, $this->merger, $this->requests, $this->updates ),
 			new Rest( $this->drift, $this->merger ),
 			new Notice( $this->drift, $this->alerts ),
 			new SiteHealth( $this->drift, $this->locks ),
 			new Privacy( $this->requests ),
-			new Abilities( $this->drift, $this->operations, $this->exporter, $this->importer, $this->locks, $this->merger ),
+			new Abilities( $this->drift, $this->operations, $this->exporter, $this->importer, $this->locks, $this->merger, $this->updates ),
 		);
 
 		add_action( 'admin_init', array( $this->settings, 'protect_token' ) );
@@ -236,7 +253,7 @@ final class Plugin {
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'block-theme-ops', new Command( $this->drift, $this->operations, $this->exporter, $this->backups, $this->checker, $this->importer, $this->locks, $this->merger, $this->requests ) );
+			\WP_CLI::add_command( 'block-theme-ops', new Command( $this->drift, $this->operations, $this->exporter, $this->backups, $this->checker, $this->importer, $this->locks, $this->merger, $this->requests, $this->updates ) );
 		}
 	}
 }

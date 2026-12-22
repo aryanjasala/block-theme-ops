@@ -180,6 +180,24 @@ test.describe( 'Block Theme Ops', () => {
 		expect( () => wp( 'block-theme-ops', 'reset', 'templates/wp-custom-template-landing', '--yes' ) ).toThrow( /no theme file/ );
 	} );
 
+	test( 'a bulk reset that fails for one item still reports the rest, with Undo for a single reset', async ( { page, rest } ) => {
+		await customize( rest, 'template-parts', 'header', editedHeader() );
+		const created = await rest( 'POST', '/wp/v2/templates', { slug: 'wp-custom-template-landing', title: 'Landing', content: '<!-- wp:paragraph --><p>Spring sale</p><!-- /wp:paragraph -->' } );
+		expect( created.status ).toBe( 201 );
+
+		await page.goto( PAGE );
+		await page.locator( '#cb-select-all-1' ).check();
+		await page.locator( '#bto-bulk-action' ).selectOption( 'reset' );
+		await page.getByRole( 'button', { name: 'Apply' } ).click();
+		await confirmInline( page );
+
+		const notice = page.locator( '.notice-warning.bto-notice' );
+		await expect( notice ).toContainText( '1 item reset to the theme file.' );
+		await expect( notice ).toContainText( 'Not changed:' );
+		await expect( notice.getByRole( 'button', { name: 'Undo' } ) ).toBeVisible();
+		expect( report()[ 'templates/wp-custom-template-landing' ].status ).toBe( 'db-only' );
+	} );
+
 	test( 'global styles only drift when the theme changes a value the user changed too', async ( { page, rest } ) => {
 		const id = await customizeStyles( rest, { color: { background: '#f4ecdf' } } );
 		expect( report().styles ).toMatchObject( { id, status: 'customized', file: 'theme.json' } );
@@ -567,7 +585,7 @@ test.describe( 'Block Theme Ops', () => {
 		editThemeFile( 'parts/header.html', ...HEADER_DEPLOY );
 
 		const listed = await rest( 'GET', '/wp-abilities/v1/abilities?category=block-theme-ops' );
-		expect( listed.body.map( ( ability ) => ability.name ).sort() ).toEqual( [ 'block-theme-ops/apply-import', 'block-theme-ops/export-changes', 'block-theme-ops/get-drift-report', 'block-theme-ops/get-item-diff', 'block-theme-ops/get-locks', 'block-theme-ops/merge-theme-update', 'block-theme-ops/preview-import', 'block-theme-ops/preview-merge', 'block-theme-ops/reset-to-theme', 'block-theme-ops/set-locks', 'block-theme-ops/undo-change' ] );
+		expect( listed.body.map( ( ability ) => ability.name ).sort() ).toEqual( [ 'block-theme-ops/apply-import', 'block-theme-ops/export-changes', 'block-theme-ops/get-drift-report', 'block-theme-ops/get-item-diff', 'block-theme-ops/get-locks', 'block-theme-ops/merge-theme-update', 'block-theme-ops/preview-import', 'block-theme-ops/preview-merge', 'block-theme-ops/preview-theme-update', 'block-theme-ops/reset-to-theme', 'block-theme-ops/set-locks', 'block-theme-ops/undo-change' ] );
 		const reset = listed.body.find( ( ability ) => 'block-theme-ops/reset-to-theme' === ability.name );
 		expect( reset.meta.annotations ).toMatchObject( { readonly: false, destructive: true } );
 
