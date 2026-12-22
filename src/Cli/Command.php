@@ -102,15 +102,15 @@ final class Command {
 	/**
 	 * Sets up the command.
 	 *
-	 * @param Drift      $drift      Inventory.
-	 * @param Operations $operations Reset, undo and keep.
-	 * @param Exporter   $exporter   Export.
-	 * @param Backups    $backups    Backups.
-	 * @param Checker    $checker    Drift checks.
-	 * @param Importer   $importer   Import.
-	 * @param Locks      $locks      Locks.
-	 * @param Merger     $merger     Merges.
-	 * @param Requests   $requests   Change requests.
+	 * @param Drift         $drift      Inventory.
+	 * @param Operations    $operations Reset, undo and keep.
+	 * @param Exporter      $exporter   Export.
+	 * @param Backups       $backups    Backups.
+	 * @param Checker       $checker    Drift checks.
+	 * @param Importer      $importer   Import.
+	 * @param Locks         $locks      Locks.
+	 * @param Merger        $merger     Merges.
+	 * @param Requests      $requests   Change requests.
 	 * @param UpdatePreview $updates Preview of a waiting theme update.
 	 */
 	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Checker $checker, Importer $importer, Locks $locks, Merger $merger, Requests $requests, UpdatePreview $updates ) {

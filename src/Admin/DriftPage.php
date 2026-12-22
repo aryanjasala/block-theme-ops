@@ -117,16 +117,16 @@ final class DriftPage implements Service {
 	/**
 	 * Sets up the screen.
 	 *
-	 * @param Drift      $drift      Inventory.
-	 * @param Operations $operations Reset, undo and keep.
-	 * @param Exporter   $exporter   Export.
-	 * @param Backups    $backups    Backups.
-	 * @param Settings   $settings   Settings.
-	 * @param Alerts     $alerts     Pending alerts.
-	 * @param Importer   $importer   Import.
-	 * @param Locks      $locks      Locks.
-	 * @param Merger     $merger     Merges.
-	 * @param Requests   $requests   Change requests.
+	 * @param Drift         $drift      Inventory.
+	 * @param Operations    $operations Reset, undo and keep.
+	 * @param Exporter      $exporter   Export.
+	 * @param Backups       $backups    Backups.
+	 * @param Settings      $settings   Settings.
+	 * @param Alerts        $alerts     Pending alerts.
+	 * @param Importer      $importer   Import.
+	 * @param Locks         $locks      Locks.
+	 * @param Merger        $merger     Merges.
+	 * @param Requests      $requests   Change requests.
 	 * @param UpdatePreview $updates Preview of a waiting theme update.
 	 */
 	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Settings $settings, Alerts $alerts, Importer $importer, Locks $locks, Merger $merger, Requests $requests, UpdatePreview $updates ) {
