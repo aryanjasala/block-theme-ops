@@ -47,6 +47,15 @@ The theme update fixed the header and added a cart icon. Your header has a chang
 
 Open a template or part in the Site Editor whose theme file changed since you saved it, and a notice says so, with **See what the theme changed**, **Merge** and **Reset**.
 
+= Preview a theme update before you apply it =
+
+A theme update is waiting on the Updates screen and you wonder which of your Site Editor changes it will hide.
+
+* The Theme update tab reads the template files in the update package, without installing it, and compares them with your changes the way Merge does.
+* For each of your changes it says whether the update would be hidden, whether a merge runs clean or needs a choice, or whether it cannot merge at all.
+* Nothing is installed or changed. The package is downloaded into the temporary folder and deleted again.
+* `wp block-theme-ops preview-update` gives the same answer for scripts.
+
 = Fix it =
 
 * **Reset to theme file** deletes the database copy so the theme file takes over. A backup is kept for 30 days and Undo, in the list under the items, puts it back as it was.
@@ -80,7 +89,8 @@ The header is deployed from the theme repository, and someone keeps "fixing" it 
 Lock the header, and the navigation menu it uses is locked with it. On a copy that Staging Guard marks as staging, locks are off even when WordPress still says production there.
 
 * Lock single templates, template parts or the global styles, or everything that comes from the theme, on the Locks tab.
-* A save from the Site Editor or the REST API is refused with a message that says where to change it, and the Site Editor shows a notice when someone opens a locked item, so nobody types for ten minutes first.
+* A save from the Site Editor, the REST API or PHP (another plugin, `wp post update`) is refused with a message that says where to change it, and the Site Editor shows a notice when someone opens a locked item, so nobody types for ten minutes first.
+* A refused edit of a template or a template part is kept as a change request, and the message says so. Nothing is applied to the site. On the Locks tab a developer reads the difference, then opens a GitHub pull request with it or dismisses it.
 * Locks apply on production by default, and on the environments you tick. Nobody can override a lock unless a developer allows a capability. Turn the lock off on the Locks tab.
 * Reset, import and Undo here still work.
 
@@ -97,21 +107,28 @@ Right after WordPress updates the active theme, and once a day for deploys throu
 `wp block-theme-ops undo <backup>`
 `wp block-theme-ops keep <item>... [--undo]`
 `wp block-theme-ops export [<item>...] [--zip=<file>] [--pr]`
-`wp block-theme-ops import <zip> [--dry-run] [--only=<items>] [--yes]`
+`wp block-theme-ops import <zip> [--dry-run] [--only=<items>] [--all] [--yes]`
 `wp block-theme-ops lock [<item>...] [--all] [--environments=<types>]`
 `wp block-theme-ops unlock [<item>...] [--all]`
 `wp block-theme-ops locks`
 `wp block-theme-ops auto-merges`
 `wp block-theme-ops undo-auto-merge <id>`
+`wp block-theme-ops requests`
+`wp block-theme-ops request-pr <id>`
+`wp block-theme-ops request-dismiss <id>`
 `wp block-theme-ops check`
 
 `check` exits with 1 when any item is "theme changed", so a deploy script or CI job can stop and tell you.
 
 = For AI agents =
 
-On WordPress 6.9 and later the plugin registers abilities for the drift report, the diff of one item, reset, export, import (preview and apply), undo and locks, so agents can use them through the MCP adapter. Each one also checks the capability of the post it touches.
+On WordPress 6.9 and later the plugin registers abilities for the drift report, the diff of one item, reset, export, import (preview and apply), undo, the preview of a waiting theme update and locks, so agents can use them through the MCP adapter. Each one also checks the capability of the post it touches.
 
 == External services ==
+
+When an administrator clicks "Preview what it would hide" on the Theme update tab, or runs `wp block-theme-ops preview-update`, Block Theme Ops downloads the update package for the active theme or its parent from the address WordPress already holds for that update (for a theme from wordpress.org, downloads.wordpress.org; for another theme, its own update server). Only the request for the package is sent, with no data about your site. The package is saved in the temporary folder, read and deleted. Nothing is requested on a schedule.
+
+WordPress.org's privacy policy: https://wordpress.org/about/privacy/
 
 Block Theme Ops connects to the GitHub REST API (https://api.github.com) only when an administrator clicks "Open pull request" on Appearance > Block Theme Ops, or runs `wp block-theme-ops export --pr`. Nothing is sent otherwise, and nothing is sent on a schedule.
 
@@ -144,11 +161,15 @@ Best: `define( 'BLOCK_THEME_OPS_GITHUB_TOKEN', '...' );` in wp-config.php, or an
 
 = Does import overwrite what is on the live site? =
 
-Only what you choose, and only after the preview. Items the live site changed too are not ticked for you. Every item it overwrites is backed up first, and Undo restores them all for 30 days.
+Only what you choose, and only after the preview. Items the live site changed too are not ticked for you, and WP-CLI leaves them alone unless you pass `--all` or name them with `--only`. Every item it overwrites is backed up first, and Undo restores them all for 30 days.
+
+= What happens to an edit that a lock refused? =
+
+For a template or a template part, the edit is kept as a change request: it is not applied. A developer sees it on the Locks tab with a diff and can send it as a pull request or dismiss it. Edits of the global styles and navigation menus are refused and not kept.
 
 = Can a locked template still be changed? =
 
-Not in the Site Editor or through the REST API on the environments where locks apply. Change the theme file and deploy it, or turn the lock off on the Locks tab. A lock does not remove a copy that was saved earlier: reset it from the main screen.
+Not in the Site Editor, through the REST API or from PHP on the environments where locks apply. Change the theme file and deploy it, or turn the lock off on the Locks tab. A lock does not remove a copy that was saved earlier: reset it from the main screen.
 
 = What does Merge do when it cannot tell who changed what? =
 

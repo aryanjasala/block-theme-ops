@@ -20,6 +20,8 @@ use AryanX\Axle\BlockThemeOps\BlockMerge;
 use AryanX\Axle\BlockThemeOps\Locks;
 use AryanX\Axle\BlockThemeOps\Merger;
 use AryanX\Axle\BlockThemeOps\Operations;
+use AryanX\Axle\BlockThemeOps\Requests;
+use AryanX\Axle\BlockThemeOps\UpdatePreview;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -85,6 +87,20 @@ final class Command {
 	private Merger $merger;
 
 	/**
+	 * Change requests.
+	 *
+	 * @var Requests
+	 */
+	private Requests $requests;
+
+	/**
+	 * Preview of a waiting theme update.
+	 *
+	 * @var UpdatePreview
+	 */
+	private UpdatePreview $updates;
+
+	/**
 	 * Automatic merges.
 	 *
 	 * @var AutoMerge
@@ -102,9 +118,11 @@ final class Command {
 	 * @param Importer   $importer   Import.
 	 * @param Locks      $locks      Locks.
 	 * @param Merger     $merger     Merges.
+	 * @param Requests   $requests   Change requests.
+	 * @param UpdatePreview $updates Preview of a waiting theme update.
 	 * @param AutoMerge  $auto_merge Automatic merges.
 	 */
-	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Checker $checker, Importer $importer, Locks $locks, Merger $merger, AutoMerge $auto_merge ) {
+	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Checker $checker, Importer $importer, Locks $locks, Merger $merger, Requests $requests, UpdatePreview $updates, AutoMerge $auto_merge ) {
 		$this->drift      = $drift;
 		$this->operations = $operations;
 		$this->exporter   = $exporter;
@@ -113,6 +131,8 @@ final class Command {
 		$this->checker    = $checker;
 		$this->importer   = $importer;
 		$this->locks      = $locks;
+		$this->requests   = $requests;
+		$this->updates    = $updates;
 		$this->auto_merge = $auto_merge;
 	}
 
@@ -378,6 +398,57 @@ final class Command {
 	}
 
 	/**
+	 * Shows what a waiting theme update would hide, before it is applied.
+	 *
+	 * Downloads the update package WordPress offers for the active theme (or its parent) into the temporary folder, reads its templates and compares them with the Site Editor changes, as a merge would. Nothing is installed or changed.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<theme>]
+	 * : Theme folder name. Default: the first waiting update of the active theme or its parent.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json, yaml or count.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp block-theme-ops preview-update
+	 *     wp block-theme-ops preview-update twentytwentyfive --format=json
+	 *
+	 * @subcommand preview-update
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function preview_update( array $args, array $assoc_args ): void {
+		$updates = $this->updates->updates();
+		if ( ! $updates ) {
+			\WP_CLI::error( 'No update is waiting for the active theme or its parent. Run wp theme update --all --dry-run to refresh the list.' );
+		}
+
+		$theme = isset( $args[0] ) ? (string) $args[0] : (string) array_key_first( $updates );
+		$done  = $this->updates->preview( $theme );
+		if ( is_wp_error( $done ) ) {
+			\WP_CLI::error( $done->get_error_message() );
+		}
+
+		$rows = array();
+		foreach ( $done['rows'] as $row ) {
+			$rows[] = array(
+				'key'       => $row['key'],
+				'outcome'   => $row['outcome'],
+				'conflicts' => $row['conflicts'],
+				'applied'   => $row['applied'],
+			);
+		}
+		\WP_CLI::log( sprintf( '%s %s to %s. The update leaves %d item(s) alone.', $done['name'], $done['version'], $done['new_version'], $done['unchanged'] ) );
+		$this->print_rows( $rows, (string) ( $assoc_args['format'] ?? 'table' ), array( 'key', 'outcome', 'conflicts', 'applied' ) );
+	}
+
+	/**
 	 * Undoes a reset, a merge or an import from its backup.
 	 *
 	 * ## OPTIONS
@@ -424,7 +495,10 @@ final class Command {
 	 * : Show what would change and write nothing.
 	 *
 	 * [--only=<items>]
-	 * : Comma-separated item keys to import, such as parts/header,styles. Default: every new or changed item.
+	 * : Comma-separated item keys to import, such as parts/header,styles. Default: every new item and every changed item that this site has not customized.
+	 *
+	 * [--all]
+	 * : Also import the items this site customized itself, when --only is not given.
 	 *
 	 * [--confirm-theme]
 	 * : Import a zip made for a child or parent of the active theme.
@@ -486,11 +560,12 @@ final class Command {
 			return;
 		}
 
+		$all  = ! empty( $assoc_args['all'] );
 		$todo = count(
 			array_filter(
 				$rows,
-				static function ( array $row ): bool {
-					return in_array( $row['status'], array( Importer::NEW, Importer::CHANGED ), true );
+				static function ( array $row ) use ( $only, $all ): bool {
+					return in_array( $row['status'], array( Importer::NEW, Importer::CHANGED ), true ) && ( $only || $all || 'yes' !== $row['customized'] || Importer::CHANGED !== $row['status'] );
 				} 
 			) 
 		);
@@ -500,7 +575,14 @@ final class Command {
 		}
 
 		\WP_CLI::confirm( sprintf( 'Import %d item(s)? Each one it overwrites is backed up first.', $todo ), $assoc_args );
-		$result = $this->importer->apply( $payload, $only, array( 'confirm_theme' => ! empty( $assoc_args['confirm-theme'] ) ) );
+		$result = $this->importer->apply(
+			$payload,
+			$only,
+			array(
+				'confirm_theme' => ! empty( $assoc_args['confirm-theme'] ),
+				'all'           => ! empty( $assoc_args['all'] ),
+			)
+		);
 		if ( is_wp_error( $result ) ) {
 			\WP_CLI::error( $result->get_error_message() );
 		}
@@ -591,6 +673,81 @@ final class Command {
 			\WP_CLI::warning( $key . ': ' . $reason );
 		}
 		\WP_CLI::success( sprintf( 'Undone: %s.', implode( ', ', $result['undone'] ) ) );
+	}
+
+	/**
+	 * Lists change requests: edits that a lock refused, kept for review.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json, yaml or count.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function requests( array $args, array $assoc_args ): void {
+		$rows = array();
+		foreach ( $this->requests->all() as $request ) {
+			$rows[] = array(
+				'id'    => $request['id'],
+				'key'   => $request['key'],
+				'by'    => Drift::user_name( $request['user'] ),
+				'asked' => gmdate( 'Y-m-d H:i', $request['time'] ),
+			);
+		}
+
+		$this->print_rows( $rows, (string) ( $assoc_args['format'] ?? 'table' ), array( 'id', 'key', 'by', 'asked' ) );
+	}
+
+	/**
+	 * Sends a change request as a pull request, then closes it.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <id>
+	 * : Request ID from `wp block-theme-ops requests`.
+	 *
+	 * @subcommand request-pr
+	 *
+	 * @param array $args Positional arguments.
+	 */
+	public function request_pr( array $args ): void {
+		$request = $this->requests->get( (string) $args[0] );
+		if ( null === $request ) {
+			\WP_CLI::error( 'No change request with that ID.' );
+		}
+
+		$result = $this->exporter->pull_request( array( $this->requests->export_item( $request ) ), 'request' );
+		if ( is_wp_error( $result ) ) {
+			\WP_CLI::error( $result->get_error_message() );
+		}
+
+		$this->requests->dismiss( $request['id'] );
+		\WP_CLI::success( sprintf( 'Pull request #%d opened: %s', $result['number'], $result['url'] ) );
+	}
+
+	/**
+	 * Dismisses a change request. Nothing is changed on the site.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <id>
+	 * : Request ID from `wp block-theme-ops requests`.
+	 *
+	 * @subcommand request-dismiss
+	 *
+	 * @param array $args Positional arguments.
+	 */
+	public function request_dismiss( array $args ): void {
+		if ( ! $this->requests->dismiss( (string) $args[0] ) ) {
+			\WP_CLI::error( 'No change request with that ID.' );
+		}
+
+		\WP_CLI::success( 'Change request dismissed.' );
 	}
 
 	/**

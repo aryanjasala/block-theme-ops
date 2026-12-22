@@ -335,6 +335,29 @@ test.describe( 'Block Theme Ops import and locks', () => {
 		expect( allowed.status ).toBe( 200 );
 	} );
 
+	test( 'a refused edit is kept as a change request that can be reviewed and dismissed', async ( { page, rest } ) => {
+		wp( 'block-theme-ops', 'lock', 'parts/header', `--environments=${ ALL_ENVIRONMENTS }` );
+
+		const refused = await rest( 'POST', `/wp/v2/template-parts/${ THEME }//header`, { content: stagingHeader() } );
+		expect( refused.status ).toBe( 403 );
+		expect( refused.body.message ).toContain( 'kept as a change request' );
+		expect( wp( 'post', 'list', '--post_type=wp_template_part', '--format=count' ) ).toBe( '0' );
+		expect( wp( 'block-theme-ops', 'requests', '--format=count' ) ).toBe( '1' );
+
+		await page.goto( LOCKS );
+		const card = page.locator( '.bto-request' );
+		await expect( card ).toHaveCount( 1 );
+		await expect( card ).toContainText( 'parts/header' );
+		await card.locator( 'summary' ).click();
+		await expect( card.locator( '.bto-diff' ) ).toBeVisible();
+		await expect( card.getByRole( 'button', { name: 'Open a pull request' } ) ).toBeVisible();
+
+		await card.getByRole( 'button', { name: 'Dismiss' } ).click();
+		await expect( page.locator( '.bto-notice' ) ).toContainText( 'Nothing was changed' );
+		await expect( page.locator( '.bto-request' ) ).toHaveCount( 0 );
+		expect( wp( 'block-theme-ops', 'requests', '--format=count' ) ).toBe( '0' );
+	} );
+
 	test( 'everything from the theme can be locked, per environment, and the filtered message and link are used', async ( { page, rest } ) => {
 		await page.goto( LOCKS );
 		await page.getByLabel( 'Everything that comes from the theme' ).check();
@@ -362,6 +385,34 @@ test.describe( 'Block Theme Ops import and locks', () => {
 		wpEval( `wp_mkdir_p( WPMU_PLUGIN_DIR ); file_put_contents( WPMU_PLUGIN_DIR . '/bto-e2e.php', base64_decode( '${ Buffer.from( "<?php add_filter( 'block_theme_ops_lock_message', function () { return 'Ask the platform team.'; } ); add_filter( 'block_theme_ops_lock_link', function () { return 'https://git.example/team/theme'; } );" ).toString( 'base64' ) }' ) );` );
 		const refused = await rest( 'POST', `/wp/v2/template-parts/${ THEME }//footer`, { content: stagingHeader() } );
 		expect( refused.body ).toMatchObject( { message: 'Ask the platform team.', data: { link: 'https://git.example/team/theme' } } );
+	} );
+
+	test( 'WP-CLI import without --only leaves items customized here alone unless --all is given', async ( { rest, page } ) => {
+		await customize( rest, 'template-parts', 'header', stagingHeader() );
+		await customize( rest, 'templates', 'index', stagingIndex() );
+		const zip = putZip( await downloadZip( page ) );
+		resetState();
+		// This site has its own header, which differs from the one in the zip.
+		await customize( rest, 'template-parts', 'header', themeFile( 'parts/header.html' ).replace( 'Fresh bread every morning.', 'Local edit.' ) );
+
+		wp( 'block-theme-ops', 'import', zip, '--yes' );
+		expect( wp( 'post', 'list', '--post_type=wp_template_part', '--field=post_content' ) ).toContain( 'Local edit.' );
+		expect( report()[ 'templates/index' ] ).toBeDefined();
+
+		wp( 'block-theme-ops', 'import', zip, '--all', '--yes' );
+		expect( wp( 'post', 'list', '--post_type=wp_template_part', '--field=post_content' ) ).toContain( 'and coffee' );
+	} );
+
+	test( 'a locked item is also refused when PHP saves it, and this plugin still can', async ( { rest } ) => {
+		const id = await customize( rest, 'template-parts', 'header', stagingHeader() );
+		wp( 'block-theme-ops', 'lock', 'parts/header', `--environments=${ ALL_ENVIRONMENTS }` );
+
+		const out = wpEval( `echo (int) wp_update_post( array( 'ID' => ${ id }, 'post_content' => '<!-- wp:paragraph --><p>Sneaky</p><!-- /wp:paragraph -->' ) );` );
+		expect( out.trim() ).toBe( '0' );
+		expect( wp( 'post', 'get', String( id ), '--field=post_content' ) ).toContain( 'and coffee' );
+
+		wp( 'block-theme-ops', 'reset', 'parts/header', '--yes' );
+		expect( wp( 'post', 'list', '--post_type=wp_template_part', '--format=count' ) ).toBe( '0' );
 	} );
 
 	test( 'reset, import and Undo still work on locked items', async ( { page, rest } ) => {

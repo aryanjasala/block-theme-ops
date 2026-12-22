@@ -132,6 +132,22 @@ final class OperationsTest extends PluginTestCase {
 		$this->assertSame( 'block_theme_ops_no_backup', $operations->undo( 999 )->get_error_code() );
 	}
 
+	public function test_undo_checks_the_capability_of_the_post_when_asked_to(): void {
+		$locked = false;
+		Functions\when( 'current_user_can' )->alias( function ( $cap ) use ( &$locked ) {
+			return ! $locked || 'edit_post' !== $cap;
+		} );
+		list( $operations, $item ) = $this->setup_header();
+		$operations->reset( $item );
+		$this->add_post( 7, Themes::TEMPLATE_PART, 'header', 'edited' );
+		\WP_Query::$queue[] = array( 'posts' => array() );
+		$locked = true;
+
+		$this->assertSame( 'block_theme_ops_forbidden', $operations->undo( 100, true )->get_error_code() );
+		$this->assertSame( 'block_theme_ops_forbidden', $operations->undo_change( 100, true )->get_error_code() );
+		$this->assertArrayHasKey( 100, $this->meta, 'The backup stays.' );
+	}
+
 	public function test_keep_stores_the_file_hash_and_fires_the_action(): void {
 		list( $operations, $item ) = $this->setup_header();
 

@@ -19,6 +19,11 @@ class Checker implements Service {
 	public const HOOK = 'block_theme_ops_check';
 
 	/**
+	 * The one-off check a network theme update asks other sites for.
+	 */
+	public const NETWORK_HOOK = 'block_theme_ops_check_after_update';
+
+	/**
 	 * Inventory.
 	 *
 	 * @var Drift
@@ -77,6 +82,7 @@ class Checker implements Service {
 		add_action( self::HOOK, array( $this, 'run_scheduled' ) );
 		add_action( 'init', array( $this, 'schedule' ) );
 		add_action( 'upgrader_process_complete', array( $this, 'after_upgrade' ), 10, 2 );
+		add_action( self::NETWORK_HOOK, array( $this, 'run_after_network_update' ) );
 	}
 
 	/**
@@ -114,6 +120,7 @@ class Checker implements Service {
 	 */
 	public static function unschedule(): void {
 		wp_clear_scheduled_hook( self::HOOK );
+		wp_clear_scheduled_hook( self::NETWORK_HOOK );
 	}
 
 	/**
@@ -145,8 +152,9 @@ class Checker implements Service {
 			$themes = array( $upgrader->result['destination_name'] );
 		}
 
+		$themes = array_map( 'strval', $themes );
 		$active = array_unique( array( $this->drift->themes()->stylesheet(), $this->drift->themes()->template() ) );
-		if ( array_intersect( array_map( 'strval', $themes ), $active ) ) {
+		if ( array_intersect( $themes, $active ) ) {
 			$new = $this->run( 'upgrade' );
 
 			/**
@@ -156,6 +164,65 @@ class Checker implements Service {
 			 */
 			do_action( 'block_theme_ops_upgrade_checked', $new );
 		}
+
+		$this->schedule_network_checks( $themes );
+	}
+
+	/**
+	 * On a network, asks every other site that uses an updated theme to check soon, so alerts do not wait for each site's daily run.
+	 *
+	 * @param string[] $themes Folder names of the themes that were updated.
+	 */
+	private function schedule_network_checks( array $themes ): void {
+		if ( ! $themes || ! function_exists( 'is_multisite' ) || ! is_multisite() || ! function_exists( 'get_sites' ) ) {
+			return;
+		}
+
+		/**
+		 * Filters how many sites a network theme update asks to check right away. The rest wait for their daily run.
+		 *
+		 * @param int $limit Default 200. Kept between 0 and 5000. 0 turns it off.
+		 */
+		$limit = max( 0, min( 5000, (int) apply_filters( 'block_theme_ops_network_check_limit', 200 ) ) );
+		if ( 0 === $limit ) {
+			return;
+		}
+
+		$current = get_current_blog_id();
+		$sites   = get_sites(
+			array(
+				'number'   => $limit,
+				'fields'   => 'ids',
+				'archived' => 0,
+				'deleted'  => 0,
+				'spam'     => 0,
+			)
+		);
+		foreach ( (array) $sites as $site_id ) {
+			$site_id = (int) $site_id;
+			if ( $site_id === $current ) {
+				continue;
+			}
+
+			$uses = array(
+				(string) get_blog_option( $site_id, 'stylesheet' ),
+				(string) get_blog_option( $site_id, 'template' ),
+			);
+			if ( array_intersect( $themes, $uses ) ) {
+				switch_to_blog( $site_id );
+				if ( ! wp_next_scheduled( self::NETWORK_HOOK ) ) {
+					wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::NETWORK_HOOK );
+				}
+				restore_current_blog();
+			}
+		}
+	}
+
+	/**
+	 * The check a network theme update asked this site to run.
+	 */
+	public function run_after_network_update(): void {
+		$this->run( 'upgrade' );
 	}
 
 	/**
