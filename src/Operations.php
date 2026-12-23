@@ -117,7 +117,7 @@ class Operations {
 			if ( null === $this->merger ) {
 				return new \WP_Error( 'block_theme_ops_no_merger', __( 'Merges are not available.', 'block-theme-ops' ) );
 			}
-			$merged = $this->merger->undo( $backup );
+			$merged = $this->merger->undo( $backup, $check_caps );
 
 			return is_wp_error( $merged ) ? $merged : array(
 				'kind'    => 'merge',
@@ -172,7 +172,10 @@ class Operations {
 		}
 
 		if ( Themes::GLOBAL_STYLES === $post->post_type ) {
+			// Gone before the write, so the save records afresh. Held on to in case the write fails.
+			$held = array();
 			foreach ( array( Drift::SNAPSHOT_META, Drift::KEPT_META, Drift::NOTIFIED_META ) as $key ) {
+				$held[ $key ] = get_post_meta( $post->ID, $key, true );
 				delete_post_meta( $post->ID, $key );
 			}
 			$updated = wp_update_post(
@@ -185,6 +188,11 @@ class Operations {
 				true
 			);
 			$done    = ! is_wp_error( $updated );
+			if ( ! $done ) {
+				foreach ( array_filter( $held ) as $key => $value ) {
+					update_post_meta( $post->ID, $key, wp_slash( $value ) );
+				}
+			}
 			self::clean_styles_cache();
 		} else {
 			$done = (bool) wp_delete_post( $post->ID, true );

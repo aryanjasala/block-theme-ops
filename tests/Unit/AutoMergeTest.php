@@ -124,8 +124,8 @@ final class AutoMergeTest extends PluginTestCase {
 		);
 		$this->backups->shouldReceive( 'get' )->with( 5 )->andReturn( array( 'id' => 5 ) );
 		$this->backups->shouldReceive( 'get' )->with( 6 )->andReturn( array( 'id' => 6 ) );
-		$this->merger->shouldReceive( 'undo' )->with( array( 'id' => 5 ) )->andReturn( 11 );
-		$this->merger->shouldReceive( 'undo' )->with( array( 'id' => 6 ) )->andReturn( new \WP_Error( 'x', 'Someone customized this item again.' ) );
+		$this->merger->shouldReceive( 'undo' )->with( array( 'id' => 5 ), false )->andReturn( 11 );
+		$this->merger->shouldReceive( 'undo' )->with( array( 'id' => 6 ), false )->andReturn( new \WP_Error( 'x', 'Someone customized this item again.' ) );
 		Actions\expectDone( 'block_theme_ops_auto_merge_undone' )->once();
 
 		$result = $this->auto()->undo( 'rec1' );
