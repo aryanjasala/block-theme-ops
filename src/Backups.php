@@ -136,24 +136,17 @@ class Backups implements Service {
 	 * @return int|\WP_Error Backup ID.
 	 */
 	public function create_import( string $theme, array $records ) {
-		$data = array(
+		$title = self::import_title( count( $records ) );
+		$data  = array(
 			'kind'      => 'import',
 			'post_type' => 'import',
 			'slug'      => '',
-			'title'     => sprintf(
-				/* translators: %d: number of items. */
-				_n( 'Import of %d item', 'Import of %d items', count( $records ), 'block-theme-ops' ),
-				count( $records )
-			),
+			'title'     => $title,
 			'theme'     => $theme,
 			'records'   => $records,
 			'item'      => array(
 				'key'    => 'import',
-				'title'  => sprintf(
-					/* translators: %d: number of items. */
-					_n( 'Import of %d item', 'Import of %d items', count( $records ), 'block-theme-ops' ),
-					count( $records )
-				),
+				'title'  => $title,
 				'status' => '',
 				'file'   => '',
 			),
@@ -179,6 +172,36 @@ class Backups implements Service {
 		);
 
 		return is_wp_error( $id ) ? $id : (int) $id;
+	}
+
+	/**
+	 * Narrows an import backup to the records that were not put back. Its undo time stays as it was.
+	 *
+	 * @param int     $id      Backup ID.
+	 * @param array[] $records Records still to undo.
+	 */
+	public function keep_records( int $id, array $records ): void {
+		$data = get_post_meta( $id, self::DATA_META, true );
+		if ( ! is_array( $data ) || 'import' !== ( $data['kind'] ?? '' ) ) {
+			return;
+		}
+
+		$data['records']       = $records;
+		$data['title']         = self::import_title( count( $records ) );
+		$data['item']['title'] = $data['title'];
+
+		update_post_meta( $id, self::DATA_META, wp_slash( $data ) );
+	}
+
+	/**
+	 * What an import backup is called.
+	 *
+	 * @param int $count Number of items in it.
+	 * @return string
+	 */
+	private static function import_title( int $count ): string {
+		/* translators: %d: number of items. */
+		return sprintf( _n( 'Import of %d item', 'Import of %d items', $count, 'block-theme-ops' ), $count );
 	}
 
 	/**

@@ -466,7 +466,7 @@ class Importer {
 
 	/**
 	 * Puts back what an import wrote: created items are deleted, changed items get their old content.
-	 * An item someone changed again since the import is left alone and listed.
+	 * An item someone changed again since the import is left alone, listed, and kept in the backup for another try.
 	 *
 	 * @param array $backup     A backup made by apply().
 	 * @param bool  $check_caps Whether to check `edit_post` on each post. A post the user may not change is left alone and listed.
@@ -526,7 +526,20 @@ class Importer {
 		}
 
 		Operations::clean_styles_cache();
-		$this->backups->delete( (int) $backup['id'] );
+		// The backup keeps only what stayed as it was, so a second Undo can finish the job.
+		$left = array_values(
+			array_filter(
+				(array) ( $backup['records'] ?? array() ),
+				static function ( array $record ) use ( $skipped ): bool {
+					return isset( $skipped[ (string) $record['key'] ] );
+				}
+			)
+		);
+		if ( $left ) {
+			$this->backups->keep_records( (int) $backup['id'], $left );
+		} else {
+			$this->backups->delete( (int) $backup['id'] );
+		}
 		$this->drift->flush();
 
 		$result = array(
