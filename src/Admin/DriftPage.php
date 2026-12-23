@@ -2386,9 +2386,10 @@ final class DriftPage implements Service {
 		nocache_headers();
 		header( 'Content-Type: application/zip' );
 		header( 'Content-Disposition: attachment; filename="' . $this->exporter->zip_name() . '"' );
+		header( 'X-Content-Type-Options: nosniff' );
 		header( 'Content-Length: ' . (string) filesize( $zip ) );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPressVIPMinimum.Performance.FetchingRemoteData.FileGetContentsUnknown, WordPress.Security.EscapeOutput.OutputNotEscaped -- A zip file this request just built, sent as the download.
-		echo file_get_contents( $zip );
+		// A zip this request just built, copied to the response as it is: php://output is not a file on disk.
+		copy( $zip, 'php://output' );
 		wp_delete_file( $zip );
 		exit;
 	}
