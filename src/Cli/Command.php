@@ -9,6 +9,7 @@ namespace AryanX\Axle\BlockThemeOps\Cli;
 
 use AryanX\Axle\BlockThemeOps\Abilities;
 use AryanX\Axle\BlockThemeOps\Admin\AxleUi;
+use AryanX\Axle\BlockThemeOps\AutoMerge;
 use AryanX\Axle\BlockThemeOps\Backups;
 use AryanX\Axle\BlockThemeOps\Checker;
 use AryanX\Axle\BlockThemeOps\Diff;
@@ -100,6 +101,13 @@ final class Command {
 	private UpdatePreview $updates;
 
 	/**
+	 * Automatic merges.
+	 *
+	 * @var AutoMerge
+	 */
+	private AutoMerge $auto_merge;
+
+	/**
 	 * Sets up the command.
 	 *
 	 * @param Drift         $drift      Inventory.
@@ -112,8 +120,9 @@ final class Command {
 	 * @param Merger        $merger     Merges.
 	 * @param Requests      $requests   Change requests.
 	 * @param UpdatePreview $updates Preview of a waiting theme update.
+	 * @param AutoMerge     $auto_merge Automatic merges.
 	 */
-	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Checker $checker, Importer $importer, Locks $locks, Merger $merger, Requests $requests, UpdatePreview $updates ) {
+	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Checker $checker, Importer $importer, Locks $locks, Merger $merger, Requests $requests, UpdatePreview $updates, AutoMerge $auto_merge ) {
 		$this->drift      = $drift;
 		$this->operations = $operations;
 		$this->exporter   = $exporter;
@@ -124,6 +133,7 @@ final class Command {
 		$this->locks      = $locks;
 		$this->requests   = $requests;
 		$this->updates    = $updates;
+		$this->auto_merge = $auto_merge;
 	}
 
 	/**
@@ -608,6 +618,61 @@ final class Command {
 
 		\WP_CLI::log( sprintf( 'Enforced on this site (%s): %s', AxleUi::environment_type(), $this->locks->enforced() ? 'yes' : 'no' ) );
 		$this->print_rows( $rows, (string) ( $assoc_args['format'] ?? 'table' ), array( 'key', 'locked', 'file' ) );
+	}
+
+	/**
+	 * Lists the theme updates that were merged by themselves and can still be undone.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json, yaml or count.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * @subcommand auto-merges
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function auto_merges( array $args, array $assoc_args ): void {
+		$rows = array();
+		foreach ( $this->auto_merge->records() as $record ) {
+			$rows[] = array(
+				'id'     => $record['id'],
+				'when'   => gmdate( 'Y-m-d H:i', $record['time'] ),
+				'theme'  => $record['theme'],
+				'merged' => implode( ',', wp_list_pluck( $record['merged'], 'key' ) ),
+				'left'   => implode( ',', wp_list_pluck( $record['left'], 'key' ) ),
+			);
+		}
+
+		$this->print_rows( $rows, (string) ( $assoc_args['format'] ?? 'table' ), array( 'id', 'when', 'theme', 'merged', 'left' ) );
+	}
+
+	/**
+	 * Undoes every merge that one theme update made by itself.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <id>
+	 * : Record ID from `wp block-theme-ops auto-merges`.
+	 *
+	 * @subcommand undo-auto-merge
+	 *
+	 * @param array $args Positional arguments.
+	 */
+	public function undo_auto_merge( array $args ): void {
+		$result = $this->auto_merge->undo( (string) $args[0] );
+		if ( is_wp_error( $result ) ) {
+			\WP_CLI::error( $result->get_error_message() );
+		}
+
+		foreach ( $result['skipped'] as $key => $reason ) {
+			\WP_CLI::warning( $key . ': ' . $reason );
+		}
+		\WP_CLI::success( sprintf( 'Undone: %s.', implode( ', ', $result['undone'] ) ) );
 	}
 
 	/**

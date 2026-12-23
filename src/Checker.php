@@ -155,7 +155,14 @@ class Checker implements Service {
 		$themes = array_map( 'strval', $themes );
 		$active = array_unique( array( $this->drift->themes()->stylesheet(), $this->drift->themes()->template() ) );
 		if ( array_intersect( $themes, $active ) ) {
-			$this->run( 'upgrade' );
+			$new = $this->run( 'upgrade' );
+
+			/**
+			 * Fires after the check that follows a theme update of the active theme.
+			 *
+			 * @param array[] $new The items the update left behind, as found by the check.
+			 */
+			do_action( 'block_theme_ops_upgrade_checked', $new );
 		}
 
 		$this->schedule_network_checks( $themes );

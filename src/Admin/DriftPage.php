@@ -9,6 +9,7 @@ namespace AryanX\Axle\BlockThemeOps\Admin;
 
 use AryanX\Axle\BlockThemeOps\Abilities;
 use AryanX\Axle\BlockThemeOps\Alerts;
+use AryanX\Axle\BlockThemeOps\AutoMerge;
 use AryanX\Axle\BlockThemeOps\Backups;
 use AryanX\Axle\BlockThemeOps\Drift;
 use AryanX\Axle\BlockThemeOps\BlockMerge;
@@ -115,6 +116,13 @@ final class DriftPage implements Service {
 	private UpdatePreview $updates;
 
 	/**
+	 * Automatic merges.
+	 *
+	 * @var AutoMerge
+	 */
+	private AutoMerge $auto_merge;
+
+	/**
 	 * Sets up the screen.
 	 *
 	 * @param Drift         $drift      Inventory.
@@ -128,8 +136,9 @@ final class DriftPage implements Service {
 	 * @param Merger        $merger     Merges.
 	 * @param Requests      $requests   Change requests.
 	 * @param UpdatePreview $updates Preview of a waiting theme update.
+	 * @param AutoMerge     $auto_merge Automatic merges.
 	 */
-	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Settings $settings, Alerts $alerts, Importer $importer, Locks $locks, Merger $merger, Requests $requests, UpdatePreview $updates ) {
+	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Settings $settings, Alerts $alerts, Importer $importer, Locks $locks, Merger $merger, Requests $requests, UpdatePreview $updates, AutoMerge $auto_merge ) {
 		$this->drift      = $drift;
 		$this->operations = $operations;
 		$this->exporter   = $exporter;
@@ -141,6 +150,7 @@ final class DriftPage implements Service {
 		$this->merger     = $merger;
 		$this->requests   = $requests;
 		$this->updates    = $updates;
+		$this->auto_merge = $auto_merge;
 	}
 
 	/**
@@ -340,6 +350,7 @@ final class DriftPage implements Service {
 				$this->render_update( $theme );
 			} else {
 				$this->render_list();
+				$this->render_auto_merges();
 				$this->render_undo();
 			}
 		}
@@ -1589,6 +1600,50 @@ final class DriftPage implements Service {
 	}
 
 	/**
+	 * Prints the theme updates that were merged by themselves, each with one Undo.
+	 */
+	private function render_auto_merges(): void {
+		$records = $this->auto_merge->records();
+		if ( ! $records ) {
+			return;
+		}
+		?>
+		<section class="axle-card bto-auto-merges" id="bto-auto-merges">
+			<h2 class="axle-card__title"><?php esc_html_e( 'Merged after a theme update', 'block-theme-ops' ); ?></h2>
+			<?php foreach ( $records as $record ) : ?>
+				<div class="bto-auto-merge" data-record="<?php echo esc_attr( $record['id'] ); ?>">
+					<p>
+						<?php
+						/* translators: 1: relative time such as "5 minutes ago", 2: theme folder name, 3: number of items. */
+						echo wp_kses( sprintf( esc_html( _n( '%1$s, after the update of %2$s: %3$d item merged.', '%1$s, after the update of %2$s: %3$d items merged.', count( $record['merged'] ), 'block-theme-ops' ) ), AxleUi::relative_time( $record['time'] ), '<code dir="ltr">' . esc_html( $record['theme'] ) . '</code>', count( $record['merged'] ) ), self::time_tags() );
+						?>
+					</p>
+					<ul class="bto-list">
+						<?php foreach ( $record['merged'] as $entry ) : ?>
+							<li><?php echo esc_html( $entry['title'] ); ?> <code dir="ltr"><?php echo esc_html( $entry['key'] ); ?></code></li>
+						<?php endforeach; ?>
+					</ul>
+					<?php if ( $record['left'] ) : ?>
+						<p class="axle-muted bto-muted"><?php esc_html_e( 'Left for you:', 'block-theme-ops' ); ?></p>
+						<ul class="bto-list">
+							<?php foreach ( $record['left'] as $entry ) : ?>
+								<li><?php echo esc_html( $entry['title'] ); ?> <code dir="ltr"><?php echo esc_html( $entry['key'] ); ?></code> <?php echo esc_html( (string) ( $entry['reason'] ?? '' ) ); ?></li>
+							<?php endforeach; ?>
+						</ul>
+					<?php endif; ?>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="bto-form">
+						<?php $this->hidden( 'auto_merge_undo' ); ?>
+						<input type="hidden" name="record" value="<?php echo esc_attr( $record['id'] ); ?>">
+						<button type="submit" class="button"><?php esc_html_e( 'Undo these merges', 'block-theme-ops' ); ?></button>
+					</form>
+				</div>
+			<?php endforeach; ?>
+			<p class="description"><?php esc_html_e( 'Undo puts the items back as they were before the merge. It does not undo the theme update itself.', 'block-theme-ops' ); ?></p>
+		</section>
+		<?php
+	}
+
+	/**
 	 * Prints the change requests: edits that a lock refused, waiting for a review.
 	 */
 	private function render_requests(): void {
@@ -1682,6 +1737,14 @@ final class DriftPage implements Service {
 						?>
 						</label>
 						<p class="description"><?php esc_html_e( 'Theme files are checked right after WordPress updates the theme, and once a day for deploys through Git, SFTP or rsync. The admin notice shows either way.', 'block-theme-ops' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Theme updates', 'block-theme-ops' ); ?></th>
+					<td>
+						<input type="checkbox" id="bto-auto-merge" name="auto_merge" value="1" <?php checked( $settings['auto_merge'] ); ?>>
+						<label for="bto-auto-merge"><?php esc_html_e( 'Merge a theme update into my changes by itself when the merge has no conflict', 'block-theme-ops' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Right after WordPress updates the theme, templates and parts you changed get the theme\'s new blocks and keep yours. Items where both changed the same block are left for you. Each merge keeps a backup, and one Undo puts the whole update back.', 'block-theme-ops' ); ?></p>
 					</td>
 				</tr>
 			</table>
@@ -1811,6 +1874,9 @@ final class DriftPage implements Service {
 				break;
 			case 'save_locks':
 				$this->handle_locks();
+				break;
+			case 'auto_merge_undo':
+				$this->handle_auto_merge_undo();
 				break;
 			case 'request_pr':
 			case 'request_dismiss':
@@ -2182,6 +2248,37 @@ final class DriftPage implements Service {
 	}
 
 	/**
+	 * Undoes every merge that one theme update made by itself.
+	 */
+	private function handle_auto_merge_undo(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Checked in handle().
+		$id = isset( $_POST['record'] ) ? sanitize_key( wp_unslash( $_POST['record'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		$result = $this->auto_merge->undo( $id );
+		if ( is_wp_error( $result ) ) {
+			$this->done( 'error', $result->get_error_message(), array() );
+			return;
+		}
+
+		$message = sprintf(
+			/* translators: %d: number of items. */
+			_n( 'Merge undone. %d item is back as it was.', 'Merges undone. %d items are back as they were.', count( $result['undone'] ), 'block-theme-ops' ),
+			count( $result['undone'] )
+		);
+		if ( $result['skipped'] ) {
+			$list = array();
+			foreach ( $result['skipped'] as $key => $reason ) {
+				$list[] = $key . ': ' . $reason;
+			}
+			/* translators: %s: list of items and reasons. */
+			$message .= ' ' . sprintf( __( 'Left alone: %s', 'block-theme-ops' ), implode( ' ', $list ) );
+		}
+
+		$this->done( $result['skipped'] ? 'warning' : 'success', $message, array() );
+	}
+
+	/**
 	 * Sends a change request as a pull request, or dismisses it.
 	 *
 	 * @param string $task request_pr or request_dismiss.
@@ -2236,10 +2333,11 @@ final class DriftPage implements Service {
 	private function handle_settings( array $back ): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Checked in handle().
 		$changes = array(
-			'notify' => ! empty( $_POST['notify'] ),
-			'repo'   => isset( $_POST['repo'] ) ? sanitize_text_field( wp_unslash( $_POST['repo'] ) ) : '',
-			'branch' => isset( $_POST['branch'] ) ? sanitize_text_field( wp_unslash( $_POST['branch'] ) ) : '',
-			'path'   => isset( $_POST['path'] ) ? sanitize_text_field( wp_unslash( $_POST['path'] ) ) : '',
+			'notify'     => ! empty( $_POST['notify'] ),
+			'auto_merge' => ! empty( $_POST['auto_merge'] ),
+			'repo'       => isset( $_POST['repo'] ) ? sanitize_text_field( wp_unslash( $_POST['repo'] ) ) : '',
+			'branch'     => isset( $_POST['branch'] ) ? sanitize_text_field( wp_unslash( $_POST['branch'] ) ) : '',
+			'path'       => isset( $_POST['path'] ) ? sanitize_text_field( wp_unslash( $_POST['path'] ) ) : '',
 		);
 		$token   = isset( $_POST['token'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['token'] ) ) ) : '';
 		if ( '' !== $token ) {

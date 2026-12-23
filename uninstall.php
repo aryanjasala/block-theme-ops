@@ -16,6 +16,7 @@ function block_theme_ops_uninstall_site(): void {
 	delete_option( 'block_theme_ops_settings' );
 	delete_option( 'block_theme_ops_alerts' );
 	delete_option( 'block_theme_ops_locks' );
+	delete_option( 'block_theme_ops_auto_merges' );
 	delete_option( 'block_theme_ops_requests' );
 	wp_clear_scheduled_hook( 'block_theme_ops_check' );
 	wp_clear_scheduled_hook( 'block_theme_ops_check_after_update' );
