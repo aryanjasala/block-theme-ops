@@ -247,7 +247,9 @@ test.describe( 'Block Theme Ops merge', () => {
 		await page.goto( PAGE );
 		const card = page.locator( '.bto-auto-merges' );
 		await expect( card ).toContainText( 'Header' );
+		await expect( card ).toContainText( 'Undo does not put back:' );
 		await card.getByRole( 'button', { name: 'Undo these merges' } ).click();
+		await expect( page.locator( '.wrap' ) ).toContainText( 'The theme update itself was not undone' );
 		await expect( page.locator( '.bto-notice' ) ).toContainText( 'Merge undone. 1 item is back as it was.' );
 		expect( content( id ) ).not.toContain( 'wp:navigation' );
 		expect( content( id ) ).toContain( 'and coffee' );
