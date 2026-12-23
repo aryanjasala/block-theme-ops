@@ -2257,7 +2257,7 @@ final class DriftPage implements Service {
 		$id = isset( $_POST['record'] ) ? sanitize_key( wp_unslash( $_POST['record'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
-		$result = $this->auto_merge->undo( $id );
+		$result = $this->auto_merge->undo( $id, true );
 		if ( is_wp_error( $result ) ) {
 			$this->done( 'error', $result->get_error_message(), array() );
 			return;
