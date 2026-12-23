@@ -4,7 +4,7 @@ Tags: site editor, block theme, templates, theme.json, github
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -192,6 +192,19 @@ Not yet. The Git host sits behind an interface, and another one can be plugged i
 9. Undo for a merge and a reset, in the list under the items.
 
 == Changelog ==
+
+= 1.2.0 =
+* New: show waiting change requests in Site Health
+* Fix: send the export zip without an escaping exception
+* Fix: register read-only abilities only
+* New: merge a theme update by itself, with one Undo
+* New: keep an edit a lock refused as a change request
+* New: preview a theme update before you apply it
+* Fix: check other network sites after a network theme update
+* Fix: locks also refuse writes from PHP
+* Fix: import with no item list skips items changed on this site
+* Fix: keep Undo and the count when a bulk reset fails part way
+* Fix: check each post when undoing a reset or import
 
 = 1.1.0 =
 * New: wrap long code values on small screens
