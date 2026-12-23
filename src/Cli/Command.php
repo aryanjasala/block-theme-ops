@@ -1016,7 +1016,9 @@ final class Command {
 	 */
 	private function print_rows( array $rows, string $format, array $fields ): void {
 		if ( 'ids' === $format ) {
-			\WP_CLI::line( implode( ' ', wp_list_pluck( $rows, 'id' ) ) );
+			// Locks, imports and update previews have no post ID; their item key is what the other commands take.
+			$column = isset( reset( $rows )['id'] ) ? 'id' : 'key';
+			\WP_CLI::line( implode( ' ', wp_list_pluck( $rows, $column ) ) );
 			return;
 		}
 
