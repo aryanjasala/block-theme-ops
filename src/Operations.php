@@ -117,7 +117,7 @@ class Operations {
 			if ( null === $this->merger ) {
 				return new \WP_Error( 'block_theme_ops_no_merger', __( 'Merges are not available.', 'block-theme-ops' ) );
 			}
-			$merged = $this->merger->undo( $backup );
+			$merged = $this->merger->undo( $backup, $check_caps );
 
 			return is_wp_error( $merged ) ? $merged : array(
 				'kind'    => 'merge',
