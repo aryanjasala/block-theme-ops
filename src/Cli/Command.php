@@ -654,6 +654,8 @@ final class Command {
 	/**
 	 * Undoes every merge that one theme update made by itself.
 	 *
+	 * Only your copies of the merged items go back. The theme update stays.
+	 *
 	 * ## OPTIONS
 	 *
 	 * <id>
@@ -672,7 +674,7 @@ final class Command {
 		foreach ( $result['skipped'] as $key => $reason ) {
 			\WP_CLI::warning( $key . ': ' . $reason );
 		}
-		\WP_CLI::success( sprintf( 'Undone: %s.', implode( ', ', $result['undone'] ) ) );
+		\WP_CLI::success( sprintf( 'Undone: %s. The theme update itself was not undone: the new theme files stay.', implode( ', ', $result['undone'] ) ) );
 	}
 
 	/**

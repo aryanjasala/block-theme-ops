@@ -47,6 +47,21 @@ class Themes {
 	}
 
 	/**
+	 * Names and versions of the active theme and its parent, as installed now.
+	 *
+	 * @return string Such as "Corner Bakery 1.2, Bakery Parent 3.0".
+	 */
+	public function installed(): string {
+		$out = array();
+		foreach ( array_unique( array( $this->stylesheet(), $this->template() ) ) as $slug ) {
+			$theme = wp_get_theme( $slug );
+			$out[] = trim( $theme->get( 'Name' ) . ' ' . $theme->get( 'Version' ) );
+		}
+
+		return implode( ', ', array_filter( $out ) );
+	}
+
+	/**
 	 * The theme folders to look in: the active theme first, then its parent.
 	 *
 	 * @return array<string, string> Theme folder name => absolute directory.

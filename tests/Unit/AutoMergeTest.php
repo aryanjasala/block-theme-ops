@@ -39,6 +39,13 @@ final class AutoMergeTest extends PluginTestCase {
 		Functions\when( 'wp_generate_password' )->justReturn( 'abcdefghijkl' );
 		$this->merger  = Mockery::mock( Merger::class );
 		$this->backups = Mockery::mock( Backups::class );
+		Functions\when( 'wp_get_theme' )->justReturn(
+			new class() {
+				public function get( string $header ): string {
+					return 'Name' === $header ? 'Corner Bakery' : '1.2';
+				}
+			}
+		);
 	}
 
 	protected function tearDown(): void {
@@ -126,6 +133,17 @@ final class AutoMergeTest extends PluginTestCase {
 		$this->assertSame( array( 'parts/header' ), $result['undone'] );
 		$this->assertSame( array( 'parts/footer' => 'Someone customized this item again.' ), $result['skipped'] );
 		$this->assertSame( array(), $this->options[ AutoMerge::OPTION ], 'The record is closed.' );
+	}
+
+	public function test_the_record_keeps_the_theme_that_undo_leaves_installed(): void {
+		$this->merger->shouldReceive( 'plan' )->andReturn( array( 'resolved' => true, 'key' => 'k1' ) ); // phpcs:ignore
+		$this->merger->shouldReceive( 'apply' )->andReturn( array( 'backup' => 55 ) );
+		$this->backups->shouldReceive( 'get' )->andReturn( array( 'id' => 55 ) );
+
+		$auto = $this->auto();
+		$auto->run( array( self::item( 'header' ) ) );
+
+		$this->assertSame( 'Corner Bakery 1.2', $auto->records()[0]['installed'] );
 	}
 
 	public function test_undo_that_changes_nothing_keeps_the_record_and_says_why(): void {
