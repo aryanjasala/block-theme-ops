@@ -816,6 +816,12 @@ final class Command {
 			\WP_CLI::error( 'Not an item key: ' . implode( ', ', $bad ) . '. Use templates/<slug>, parts/<slug> or styles.' );
 		}
 
+		$environments = array_filter( array_map( 'trim', explode( ',', (string) ( $assoc_args['environments'] ?? '' ) ) ) );
+		$unknown      = array_diff( $environments, Locks::ENVIRONMENTS );
+		if ( $unknown ) {
+			// A dropped name would leave the locks enforced somewhere else than asked, or nowhere.
+			\WP_CLI::error( sprintf( 'Not an environment: %s. Use %s.', implode( ', ', $unknown ), implode( ', ', Locks::ENVIRONMENTS ) ) );
+		}
 		if ( $args ) {
 			$this->locks->set_items( $args, $locked );
 		}
@@ -824,7 +830,7 @@ final class Command {
 			$changes['all'] = $locked;
 		}
 		if ( ! empty( $assoc_args['environments'] ) ) {
-			$changes['environments'] = array_map( 'trim', explode( ',', (string) $assoc_args['environments'] ) );
+			$changes['environments'] = $environments;
 		}
 		if ( $changes ) {
 			$this->locks->update( $changes );
