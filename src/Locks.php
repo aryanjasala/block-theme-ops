@@ -83,15 +83,26 @@ class Locks implements Service {
 	/**
 	 * Runs this plugin's own write (a reset, a merge, an import, an Undo) with the write guard set aside.
 	 *
+	 * With nobody signed in (WP-CLI, a theme update in cron) WordPress would strip iframes and scripts from the markup,
+	 * so its content filters are set aside too: every one of these writes saves markup that was already on the site or
+	 * that someone with shell access chose.
+	 *
 	 * @param callable $write What to run.
 	 * @return mixed What the callable returns.
 	 */
 	public static function internal( callable $write ) {
 		++self::$internal;
+		$unfiltered = 0 === get_current_user_id() && false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
+		if ( $unfiltered ) {
+			kses_remove_filters();
+		}
 		try {
 			return $write();
 		} finally {
 			--self::$internal;
+			if ( $unfiltered ) {
+				kses_init_filters();
+			}
 		}
 	}
 
