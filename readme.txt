@@ -4,7 +4,7 @@ Tags: site editor, block theme, templates, theme.json, github
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -192,6 +192,17 @@ Not yet. The Git host sits behind an interface, and another one can be plugged i
 9. Undo for a merge and a reset, in the list under the items.
 
 == Changelog ==
+
+= 1.2.1 =
+* Fix: keep skipped items so an undo can be run again
+* Fix: say what undoing a theme update merge leaves in place
+* Fix: print item keys for --format=ids where rows have no ID
+* Fix: reject an unknown environment name for template locks
+* Fix: keep the snapshot when a global styles reset fails
+* Fix: exit with an error when an undo leaves items behind
+* Fix: keep WP-CLI messages out of machine readable output
+* Fix: keep embeds when templates are written with no user signed in
+* Fix: let WP-CLI undo a merge when no user is signed in
 
 = 1.2.0 =
 * New: show waiting change requests in Site Health
