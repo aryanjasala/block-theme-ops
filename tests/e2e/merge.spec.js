@@ -8,6 +8,36 @@ const NAV_DEPLOY = [ '<!-- wp:site-title /-->', '<!-- wp:site-title /-->\n\n\t<!
 const editedHeader = () => themeFile( 'parts/header.html' ).replace( ...HEADER_EDIT );
 const content = ( id ) => wp( 'post', 'get', String( id ), '--field=post_content' );
 
+/**
+ * Pretends WordPress has an update waiting for the theme, with a package that holds the given files, without any network.
+ *
+ * @param {Object} files Path inside the theme folder => contents.
+ */
+function offerUpdate( files ) {
+	const encoded = Buffer.from( JSON.stringify( files ) ).toString( 'base64' );
+	const mu = `<?php
+		add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
+			if ( false === strpos( $url, 'bto-e2e-update.zip' ) ) {
+				return $pre;
+			}
+			copy( WP_CONTENT_DIR . '/bto-e2e-update.zip', $args['filename'] );
+			return array( 'headers' => array(), 'body' => '', 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => $args['filename'] );
+		}, 10, 3 );`;
+	wpEval( `
+		$files = json_decode( base64_decode( '${ encoded }' ), true );
+		@unlink( WP_CONTENT_DIR . '/bto-e2e-update.zip' );
+		$zip = new ZipArchive();
+		$zip->open( WP_CONTENT_DIR . '/bto-e2e-update.zip', ZipArchive::CREATE );
+		foreach ( $files as $name => $contents ) {
+			$zip->addFromString( '${ THEME }/' . $name, $contents );
+		}
+		$zip->close();
+		wp_mkdir_p( WPMU_PLUGIN_DIR );
+		file_put_contents( WPMU_PLUGIN_DIR . '/bto-e2e.php', base64_decode( '${ Buffer.from( mu ).toString( 'base64' ) }' ) );
+		set_site_transient( 'update_themes', (object) array( 'last_checked' => time(), 'checked' => array( '${ THEME }' => '1.0' ), 'response' => array( '${ THEME }' => array( 'theme' => '${ THEME }', 'new_version' => '2.0', 'package' => 'https://downloads.example/bto-e2e-update.zip', 'url' => 'https://example.com' ) ) ) );
+	` );
+}
+
 test.describe( 'Block Theme Ops merge', () => {
 	test.beforeAll( installTheme );
 
@@ -195,5 +225,31 @@ test.describe( 'Block Theme Ops merge', () => {
 
 		wp( 'block-theme-ops', 'unlock', 'parts/header' );
 		expect( ( await rest( 'POST', `/wp/v2/navigation/${ menu.body.id }`, { title: 'Renamed' } ) ).status ).toBe( 200 );
+	} );
+	test( 'a waiting theme update is previewed before it is applied, and nothing changes', async ( { page, rest } ) => {
+		const id = await customize( rest, 'template-parts', 'header', editedHeader() );
+		await customize( rest, 'templates', 'index', themeFile( 'templates/index.html' ).replace( 'Latest from the bakery', 'News from the bakery' ) );
+		const packaged = themeFile( 'parts/header.html' ).replace( ...NAV_DEPLOY );
+		offerUpdate( { 'parts/header.html': packaged, 'templates/index.html': themeFile( 'templates/index.html' ), 'functions.php': '<?php // not read' } );
+
+		await page.goto( PAGE );
+		await page.getByRole( 'link', { name: 'Theme update' } ).click();
+		await expect( page.locator( '.bto-update' ) ).toContainText( '2.0' );
+		await page.getByRole( 'button', { name: 'Preview what it would hide' } ).click();
+
+		await expect( page.locator( '.bto-notice' ) ).toContainText( 'Nothing was installed or changed.' );
+		const rows = page.locator( '.bto-update-table tbody tr' );
+		await expect( rows ).toHaveCount( 1 );
+		await expect( rows.first() ).toContainText( 'Header' );
+		await expect( rows.first().locator( '.axle-badge' ) ).toHaveText( 'Merges cleanly' );
+		await expect( page.locator( '.bto-update-summary' ) ).toContainText( 'The update leaves 1 alone' );
+
+		// The same answer from WP-CLI, and the site is untouched.
+		const out = wp( 'block-theme-ops', 'preview-update', '--format=json' );
+		expect( JSON.parse( out.slice( out.indexOf( '[' ), out.lastIndexOf( ']' ) + 1 ) ) ).toEqual( [ { key: 'parts/header', outcome: 'merges', conflicts: 0, applied: 1 } ] );
+		expect( content( id ) ).toContain( 'and coffee' );
+		expect( content( id ) ).not.toContain( 'wp:navigation' );
+		expect( report()[ 'parts/header' ].status ).toBe( 'customized' );
+		wpEval( "delete_site_transient( 'update_themes' ); @unlink( WP_CONTENT_DIR . '/bto-e2e-update.zip' );" );
 	} );
 } );

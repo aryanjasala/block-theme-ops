@@ -35,6 +35,7 @@ When someone edits a template, template part or the global styles in the Site Ed
 - **Drift status**: theme changed (the file changed after the edit, so the site ignores it), customized, database only, identical
 - **Three-way view**: the theme file at the time of the edit, the theme file now and the database copy, as diffs
 - **Merge a theme update** into a customized template or part: the theme's changes and yours are combined block by block. Changes only one side made merge on their own, a block both sides changed asks you which version to keep, and you see the result rendered before anything is saved. One Undo puts your earlier copy back
+- **Preview a theme update** before you press Update: Block Theme Ops reads the template files in the update package without installing it and says which of your Site Editor changes would hide them, which would merge cleanly and which need a choice
 - **In the Site Editor**: open a template or part whose theme file changed since you saved it and a notice says so, with **See what the theme changed**, **Merge** and **Reset**
 - **Reset to theme file** with a backup, and **Undo** for 30 days. **Keep** hides an item until its file changes again. Identical copies reset in bulk
 - **After a theme update**, and once a day for Git or SFTP deploys: an admin notice, a Site Health check and an optional email
@@ -64,6 +65,12 @@ Stop a deploy, or fail CI, when Site Editor changes hide the new theme files:
 wp block-theme-ops check || wp block-theme-ops status --status=theme-changed
 wp block-theme-ops diff parts/header --against=theme
 wp block-theme-ops export --pr
+```
+
+See what a waiting theme update would hide, before you apply it:
+
+```sh
+wp block-theme-ops preview-update
 ```
 
 Merge the theme's new version into a customized template, keeping your change:

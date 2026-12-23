@@ -47,6 +47,15 @@ The theme update fixed the header and added a cart icon. Your header has a chang
 
 Open a template or part in the Site Editor whose theme file changed since you saved it, and a notice says so, with **See what the theme changed**, **Merge** and **Reset**.
 
+= Preview a theme update before you apply it =
+
+A theme update is waiting on the Updates screen and you wonder which of your Site Editor changes it will hide.
+
+* The Theme update tab reads the template files in the update package, without installing it, and compares them with your changes the way Merge does.
+* For each of your changes it says whether the update would be hidden, whether a merge runs clean or needs a choice, or whether it cannot merge at all.
+* Nothing is installed or changed. The package is downloaded into the temporary folder and deleted again.
+* `wp block-theme-ops preview-update` gives the same answer for scripts.
+
 = Fix it =
 
 * **Reset to theme file** deletes the database copy so the theme file takes over. A backup is kept for 30 days and Undo, in the list under the items, puts it back as it was.
@@ -103,9 +112,13 @@ Right after WordPress updates the active theme, and once a day for deploys throu
 
 = For AI agents =
 
-On WordPress 6.9 and later the plugin registers abilities for the drift report, the diff of one item, reset, export, import (preview and apply), undo and locks, so agents can use them through the MCP adapter. Each one also checks the capability of the post it touches.
+On WordPress 6.9 and later the plugin registers abilities for the drift report, the diff of one item, reset, export, import (preview and apply), undo, the preview of a waiting theme update and locks, so agents can use them through the MCP adapter. Each one also checks the capability of the post it touches.
 
 == External services ==
+
+When an administrator clicks "Preview what it would hide" on the Theme update tab, or runs `wp block-theme-ops preview-update`, Block Theme Ops downloads the update package for the active theme or its parent from the address WordPress already holds for that update (for a theme from wordpress.org, downloads.wordpress.org; for another theme, its own update server). Only the request for the package is sent, with no data about your site. The package is saved in the temporary folder, read and deleted. Nothing is requested on a schedule.
+
+WordPress.org's privacy policy: https://wordpress.org/about/privacy/
 
 Block Theme Ops connects to the GitHub REST API (https://api.github.com) only when an administrator clicks "Open pull request" on Appearance > Block Theme Ops, or runs `wp block-theme-ops export --pr`. Nothing is sent otherwise, and nothing is sent on a schedule.
 

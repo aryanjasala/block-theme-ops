@@ -19,6 +19,7 @@ use AryanX\Axle\BlockThemeOps\BlockMerge;
 use AryanX\Axle\BlockThemeOps\Locks;
 use AryanX\Axle\BlockThemeOps\Merger;
 use AryanX\Axle\BlockThemeOps\Operations;
+use AryanX\Axle\BlockThemeOps\UpdatePreview;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -84,18 +85,26 @@ final class Command {
 	private Merger $merger;
 
 	/**
+	 * Preview of a waiting theme update.
+	 *
+	 * @var UpdatePreview
+	 */
+	private UpdatePreview $updates;
+
+	/**
 	 * Sets up the command.
 	 *
-	 * @param Drift      $drift      Inventory.
-	 * @param Operations $operations Reset, undo and keep.
-	 * @param Exporter   $exporter   Export.
-	 * @param Backups    $backups    Backups.
-	 * @param Checker    $checker    Drift checks.
-	 * @param Importer   $importer   Import.
-	 * @param Locks      $locks      Locks.
-	 * @param Merger     $merger     Merges.
+	 * @param Drift         $drift      Inventory.
+	 * @param Operations    $operations Reset, undo and keep.
+	 * @param Exporter      $exporter   Export.
+	 * @param Backups       $backups    Backups.
+	 * @param Checker       $checker    Drift checks.
+	 * @param Importer      $importer   Import.
+	 * @param Locks         $locks      Locks.
+	 * @param Merger        $merger     Merges.
+	 * @param UpdatePreview $updates Preview of a waiting theme update.
 	 */
-	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Checker $checker, Importer $importer, Locks $locks, Merger $merger ) {
+	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Checker $checker, Importer $importer, Locks $locks, Merger $merger, UpdatePreview $updates ) {
 		$this->drift      = $drift;
 		$this->operations = $operations;
 		$this->exporter   = $exporter;
@@ -104,6 +113,7 @@ final class Command {
 		$this->checker    = $checker;
 		$this->importer   = $importer;
 		$this->locks      = $locks;
+		$this->updates    = $updates;
 	}
 
 	/**
@@ -365,6 +375,57 @@ final class Command {
 		}
 
 		\WP_CLI::success( sprintf( 'Merged %s. Undo with: wp block-theme-ops undo %d', $item['key'], $done['backup'] ) );
+	}
+
+	/**
+	 * Shows what a waiting theme update would hide, before it is applied.
+	 *
+	 * Downloads the update package WordPress offers for the active theme (or its parent) into the temporary folder, reads its templates and compares them with the Site Editor changes, as a merge would. Nothing is installed or changed.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<theme>]
+	 * : Theme folder name. Default: the first waiting update of the active theme or its parent.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json, yaml or count.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp block-theme-ops preview-update
+	 *     wp block-theme-ops preview-update twentytwentyfive --format=json
+	 *
+	 * @subcommand preview-update
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function preview_update( array $args, array $assoc_args ): void {
+		$updates = $this->updates->updates();
+		if ( ! $updates ) {
+			\WP_CLI::error( 'No update is waiting for the active theme or its parent. Run wp theme update --all --dry-run to refresh the list.' );
+		}
+
+		$theme = isset( $args[0] ) ? (string) $args[0] : (string) array_key_first( $updates );
+		$done  = $this->updates->preview( $theme );
+		if ( is_wp_error( $done ) ) {
+			\WP_CLI::error( $done->get_error_message() );
+		}
+
+		$rows = array();
+		foreach ( $done['rows'] as $row ) {
+			$rows[] = array(
+				'key'       => $row['key'],
+				'outcome'   => $row['outcome'],
+				'conflicts' => $row['conflicts'],
+				'applied'   => $row['applied'],
+			);
+		}
+		\WP_CLI::log( sprintf( '%s %s to %s. The update leaves %d item(s) alone.', $done['name'], $done['version'], $done['new_version'], $done['unchanged'] ) );
+		$this->print_rows( $rows, (string) ( $assoc_args['format'] ?? 'table' ), array( 'key', 'outcome', 'conflicts', 'applied' ) );
 	}
 
 	/**
