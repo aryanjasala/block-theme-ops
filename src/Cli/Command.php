@@ -19,6 +19,7 @@ use AryanX\Axle\BlockThemeOps\BlockMerge;
 use AryanX\Axle\BlockThemeOps\Locks;
 use AryanX\Axle\BlockThemeOps\Merger;
 use AryanX\Axle\BlockThemeOps\Operations;
+use AryanX\Axle\BlockThemeOps\Requests;
 use AryanX\Axle\BlockThemeOps\UpdatePreview;
 
 defined( 'ABSPATH' ) || exit;
@@ -85,6 +86,13 @@ final class Command {
 	private Merger $merger;
 
 	/**
+	 * Change requests.
+	 *
+	 * @var Requests
+	 */
+	private Requests $requests;
+
+	/**
 	 * Preview of a waiting theme update.
 	 *
 	 * @var UpdatePreview
@@ -102,9 +110,10 @@ final class Command {
 	 * @param Importer      $importer   Import.
 	 * @param Locks         $locks      Locks.
 	 * @param Merger        $merger     Merges.
+	 * @param Requests      $requests   Change requests.
 	 * @param UpdatePreview $updates Preview of a waiting theme update.
 	 */
-	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Checker $checker, Importer $importer, Locks $locks, Merger $merger, UpdatePreview $updates ) {
+	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Backups $backups, Checker $checker, Importer $importer, Locks $locks, Merger $merger, Requests $requests, UpdatePreview $updates ) {
 		$this->drift      = $drift;
 		$this->operations = $operations;
 		$this->exporter   = $exporter;
@@ -113,6 +122,7 @@ final class Command {
 		$this->checker    = $checker;
 		$this->importer   = $importer;
 		$this->locks      = $locks;
+		$this->requests   = $requests;
 		$this->updates    = $updates;
 	}
 
@@ -598,6 +608,81 @@ final class Command {
 
 		\WP_CLI::log( sprintf( 'Enforced on this site (%s): %s', AxleUi::environment_type(), $this->locks->enforced() ? 'yes' : 'no' ) );
 		$this->print_rows( $rows, (string) ( $assoc_args['format'] ?? 'table' ), array( 'key', 'locked', 'file' ) );
+	}
+
+	/**
+	 * Lists change requests: edits that a lock refused, kept for review.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json, yaml or count.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function requests( array $args, array $assoc_args ): void {
+		$rows = array();
+		foreach ( $this->requests->all() as $request ) {
+			$rows[] = array(
+				'id'    => $request['id'],
+				'key'   => $request['key'],
+				'by'    => Drift::user_name( $request['user'] ),
+				'asked' => gmdate( 'Y-m-d H:i', $request['time'] ),
+			);
+		}
+
+		$this->print_rows( $rows, (string) ( $assoc_args['format'] ?? 'table' ), array( 'id', 'key', 'by', 'asked' ) );
+	}
+
+	/**
+	 * Sends a change request as a pull request, then closes it.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <id>
+	 * : Request ID from `wp block-theme-ops requests`.
+	 *
+	 * @subcommand request-pr
+	 *
+	 * @param array $args Positional arguments.
+	 */
+	public function request_pr( array $args ): void {
+		$request = $this->requests->get( (string) $args[0] );
+		if ( null === $request ) {
+			\WP_CLI::error( 'No change request with that ID.' );
+		}
+
+		$result = $this->exporter->pull_request( array( $this->requests->export_item( $request ) ), 'request' );
+		if ( is_wp_error( $result ) ) {
+			\WP_CLI::error( $result->get_error_message() );
+		}
+
+		$this->requests->dismiss( $request['id'] );
+		\WP_CLI::success( sprintf( 'Pull request #%d opened: %s', $result['number'], $result['url'] ) );
+	}
+
+	/**
+	 * Dismisses a change request. Nothing is changed on the site.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <id>
+	 * : Request ID from `wp block-theme-ops requests`.
+	 *
+	 * @subcommand request-dismiss
+	 *
+	 * @param array $args Positional arguments.
+	 */
+	public function request_dismiss( array $args ): void {
+		if ( ! $this->requests->dismiss( (string) $args[0] ) ) {
+			\WP_CLI::error( 'No change request with that ID.' );
+		}
+
+		\WP_CLI::success( 'Change request dismissed.' );
 	}
 
 	/**

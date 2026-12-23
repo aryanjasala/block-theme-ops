@@ -59,17 +59,23 @@ class Exporter {
 		$files  = array();
 
 		foreach ( $items as $item ) {
-			$post = get_post( (int) $item['id'] );
-			if ( ! $post instanceof \WP_Post ) {
-				continue;
+			// A change request carries its own content: the edit a lock refused.
+			if ( isset( $item['content'] ) ) {
+				$content = (string) $item['content'];
+			} else {
+				$post = get_post( (int) $item['id'] );
+				if ( ! $post instanceof \WP_Post ) {
+					continue;
+				}
+				$content = (string) $post->post_content;
 			}
 
 			$path = $themes->export_path( (string) $item['type'], (string) $item['slug'] );
 			if ( Themes::GLOBAL_STYLES === $item['type'] ) {
 				$theme_json     = '' !== $item['path'] ? StylesJson::decode( $themes->read( (string) $item['path'] ) ) : array();
-				$files[ $path ] = StylesJson::pretty( StylesJson::merge( $theme_json, StylesJson::decode( (string) $post->post_content ) ) ) . "\n";
+				$files[ $path ] = StylesJson::pretty( StylesJson::merge( $theme_json, StylesJson::decode( $content ) ) ) . "\n";
 			} else {
-				$files[ $path ] = rtrim( Markup::strip_theme_attribute( (string) $post->post_content ) ) . "\n";
+				$files[ $path ] = rtrim( Markup::strip_theme_attribute( $content ) ) . "\n";
 			}
 		}
 

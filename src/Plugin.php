@@ -90,6 +90,13 @@ final class Plugin {
 	private Locks $locks;
 
 	/**
+	 * Change requests.
+	 *
+	 * @var Requests
+	 */
+	private Requests $requests;
+
+	/**
 	 * Drift checks.
 	 *
 	 * @var Checker
@@ -141,6 +148,7 @@ final class Plugin {
 		$this->alerts     = new Alerts();
 		$this->importer   = new Importer( $this->drift, $this->backups, $this->alerts );
 		$this->locks      = new Locks( $themes, $this->settings );
+		$this->requests   = new Requests();
 		$this->merger     = new Merger( $this->drift, $this->backups, $this->snapshots, $this->alerts );
 		$this->updates    = new UpdatePreview( $this->drift );
 		$this->operations = new Operations( $this->drift, $this->backups, $this->snapshots, $this->alerts, $this->importer, $this->merger );
@@ -229,11 +237,12 @@ final class Plugin {
 			$this->backups,
 			$this->checker,
 			$this->locks,
-			new DriftPage( $this->drift, $this->operations, $this->exporter, $this->backups, $this->settings, $this->alerts, $this->importer, $this->locks, $this->merger, $this->updates ),
+			$this->requests,
+			new DriftPage( $this->drift, $this->operations, $this->exporter, $this->backups, $this->settings, $this->alerts, $this->importer, $this->locks, $this->merger, $this->requests, $this->updates ),
 			new Rest( $this->drift, $this->merger ),
 			new Notice( $this->drift, $this->alerts ),
 			new SiteHealth( $this->drift, $this->locks ),
-			new Privacy(),
+			new Privacy( $this->requests ),
 			new Abilities( $this->drift, $this->operations, $this->exporter, $this->importer, $this->locks, $this->merger, $this->updates ),
 		);
 
@@ -244,7 +253,7 @@ final class Plugin {
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'block-theme-ops', new Command( $this->drift, $this->operations, $this->exporter, $this->backups, $this->checker, $this->importer, $this->locks, $this->merger, $this->updates ) );
+			\WP_CLI::add_command( 'block-theme-ops', new Command( $this->drift, $this->operations, $this->exporter, $this->backups, $this->checker, $this->importer, $this->locks, $this->merger, $this->requests, $this->updates ) );
 		}
 	}
 }
