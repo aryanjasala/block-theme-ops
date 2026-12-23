@@ -226,9 +226,10 @@ final class AutoMerge implements Service {
 	 * Puts every item of one update back as it was before its merge. An item changed again since is left alone and listed.
 	 *
 	 * @param string $id Record ID.
+	 * @param bool   $check_caps Ask for the capability of each post, for a signed-in user.
 	 * @return array{undone: string[], skipped: array<string, string>}|\WP_Error
 	 */
-	public function undo( string $id ) {
+	public function undo( string $id, bool $check_caps = false ) {
 		$record = $this->get( $id );
 		if ( null === $record ) {
 			return new \WP_Error( 'block_theme_ops_not_found', __( 'There is nothing left to undo for that update.', 'block-theme-ops' ) );
@@ -242,7 +243,7 @@ final class AutoMerge implements Service {
 				$skipped[ $entry['key'] ] = __( 'Its backup is gone.', 'block-theme-ops' );
 				continue;
 			}
-			$result = $this->merger->undo( $backup );
+			$result = $this->merger->undo( $backup, $check_caps );
 			if ( is_wp_error( $result ) ) {
 				$skipped[ $entry['key'] ] = $result->get_error_message();
 				continue;

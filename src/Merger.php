@@ -238,26 +238,29 @@ class Merger {
 	 * Brings the database copy back as it was before a merge.
 	 *
 	 * @param array $backup Backup of kind merge.
+	 * @param bool  $check_caps Ask for the capability of the post, for a signed-in user.
 	 * @return int|\WP_Error The post ID.
 	 */
-	public function undo( array $backup ) {
-		return Locks::internal( fn() => $this->undo_now( $backup ) );
+	public function undo( array $backup, bool $check_caps = false ) {
+		return Locks::internal( fn() => $this->undo_now( $backup, $check_caps ) );
 	}
 
 	/**
 	 * The work of undo(), run with the template locks set aside: this plugin's own writes are not what locks stop.
 	 *
 	 * @see self::undo()
-	 * @param array $backup Passed through.
+	 * @param array $backup     Passed through.
+	 * @param bool  $check_caps Passed through.
 	 * @return mixed
 	 */
-	private function undo_now( array $backup ) {
+	private function undo_now( array $backup, bool $check_caps = false ) {
 		if ( $backup['undo_until'] <= time() ) {
 			return new \WP_Error( 'block_theme_ops_expired', __( 'This merge is too old to undo.', 'block-theme-ops' ) );
 		}
 
 		$post = get_post( (int) $backup['original_id'] );
-		if ( $post instanceof \WP_Post && ! current_user_can( 'edit_post', $post->ID ) ) {
+		// WP-CLI runs with no user, so only the screen asks.
+		if ( $check_caps && $post instanceof \WP_Post && ! current_user_can( 'edit_post', $post->ID ) ) {
 			return new \WP_Error( 'block_theme_ops_forbidden', __( 'You are not allowed to change this item.', 'block-theme-ops' ) );
 		}
 		if ( ! $post instanceof \WP_Post || $post->post_type !== $backup['post_type'] ) {
