@@ -444,8 +444,11 @@ final class Command {
 				'applied'   => $row['applied'],
 			);
 		}
-		\WP_CLI::log( sprintf( '%s %s to %s. The update leaves %d item(s) alone.', $done['name'], $done['version'], $done['new_version'], $done['unchanged'] ) );
-		$this->print_rows( $rows, (string) ( $assoc_args['format'] ?? 'table' ), array( 'key', 'outcome', 'conflicts', 'applied' ) );
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		if ( 'table' === $format ) {
+			\WP_CLI::log( sprintf( '%s %s to %s. The update leaves %d item(s) alone.', $done['name'], $done['version'], $done['new_version'], $done['unchanged'] ) );
+		}
+		$this->print_rows( $rows, $format, array( 'key', 'outcome', 'conflicts', 'applied' ) );
 	}
 
 	/**
@@ -468,7 +471,11 @@ final class Command {
 			\WP_CLI::warning( $key . ': ' . $reason );
 		}
 		if ( 'import' === $result['kind'] ) {
-			\WP_CLI::success( sprintf( 'Import undone: %s.', implode( ', ', $result['undone'] ) ) );
+			$message = sprintf( 'Import undone: %s.', implode( ', ', $result['undone'] ) );
+			if ( $result['skipped'] ) {
+				\WP_CLI::error( sprintf( '%s %d item(s) could not be put back.', $message, count( $result['skipped'] ) ) );
+			}
+			\WP_CLI::success( $message );
 			return;
 		}
 
@@ -538,7 +545,10 @@ final class Command {
 		foreach ( $plan['notes']['media'] as $media ) {
 			\WP_CLI::warning( sprintf( 'Media not on this site: %s', $media ) );
 		}
-		if ( $plan['notes']['site_url'] ) {
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		// The messages are for people; a script reading another format gets the list alone.
+		$table = 'table' === $format;
+		if ( $table && $plan['notes']['site_url'] ) {
 			\WP_CLI::log( sprintf( 'Site address rewritten: %s to %s', $plan['notes']['site_url'][0], $plan['notes']['site_url'][1] ) );
 		}
 
@@ -553,10 +563,12 @@ final class Command {
 				'customized' => $entry['customized'] ? 'yes' : 'no',
 			);
 		}
-		$this->print_rows( $rows, (string) ( $assoc_args['format'] ?? 'table' ), array( 'key', 'status', 'customized' ) );
+		$this->print_rows( $rows, $format, array( 'key', 'status', 'customized' ) );
 
 		if ( ! empty( $assoc_args['dry-run'] ) ) {
-			\WP_CLI::success( 'Dry run. Nothing was changed.' );
+			if ( $table ) {
+				\WP_CLI::success( 'Dry run. Nothing was changed.' );
+			}
 			return;
 		}
 
@@ -570,7 +582,9 @@ final class Command {
 			) 
 		);
 		if ( ! $todo ) {
-			\WP_CLI::success( 'Nothing to import: everything is the same here.' );
+			if ( $table ) {
+				\WP_CLI::success( 'Nothing to import: everything is the same here.' );
+			}
 			return;
 		}
 
@@ -587,7 +601,9 @@ final class Command {
 			\WP_CLI::error( $result->get_error_message() );
 		}
 
-		\WP_CLI::success( sprintf( 'Imported %d item(s). Undo with: wp block-theme-ops undo %d', count( $result['created'] ) + count( $result['updated'] ), $result['backup'] ) );
+		if ( $table ) {
+			\WP_CLI::success( sprintf( 'Imported %d item(s). Undo with: wp block-theme-ops undo %d', count( $result['created'] ) + count( $result['updated'] ), $result['backup'] ) );
+		}
 	}
 
 	/**
@@ -616,8 +632,11 @@ final class Command {
 			);
 		}
 
-		\WP_CLI::log( sprintf( 'Enforced on this site (%s): %s', AxleUi::environment_type(), $this->locks->enforced() ? 'yes' : 'no' ) );
-		$this->print_rows( $rows, (string) ( $assoc_args['format'] ?? 'table' ), array( 'key', 'locked', 'file' ) );
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		if ( 'table' === $format ) {
+			\WP_CLI::log( sprintf( 'Enforced on this site (%s): %s', AxleUi::environment_type(), $this->locks->enforced() ? 'yes' : 'no' ) );
+		}
+		$this->print_rows( $rows, $format, array( 'key', 'locked', 'file' ) );
 	}
 
 	/**
@@ -672,7 +691,11 @@ final class Command {
 		foreach ( $result['skipped'] as $key => $reason ) {
 			\WP_CLI::warning( $key . ': ' . $reason );
 		}
-		\WP_CLI::success( sprintf( 'Undone: %s.', implode( ', ', $result['undone'] ) ) );
+		$message = sprintf( 'Undone: %s.', implode( ', ', $result['undone'] ) );
+		if ( $result['skipped'] ) {
+			\WP_CLI::error( sprintf( '%s %d item(s) could not be put back.', $message, count( $result['skipped'] ) ) );
+		}
+		\WP_CLI::success( $message );
 	}
 
 	/**
@@ -935,6 +958,10 @@ final class Command {
 	public function export( array $args, array $assoc_args ): void {
 		$items = $args ? array_map( array( $this, 'item' ), $args ) : Abilities::exportable( $this->drift->items() );
 		if ( ! $items ) {
+			if ( 'json' === ( $assoc_args['format'] ?? 'table' ) && empty( $assoc_args['zip'] ) && empty( $assoc_args['pr'] ) ) {
+				\WP_CLI::line( '{}' );
+				return;
+			}
 			\WP_CLI::success( 'Nothing to export.' );
 			return;
 		}
