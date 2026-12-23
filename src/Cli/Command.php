@@ -471,7 +471,11 @@ final class Command {
 			\WP_CLI::warning( $key . ': ' . $reason );
 		}
 		if ( 'import' === $result['kind'] ) {
-			\WP_CLI::success( sprintf( 'Import undone: %s.', implode( ', ', $result['undone'] ) ) );
+			$message = sprintf( 'Import undone: %s.', implode( ', ', $result['undone'] ) );
+			if ( $result['skipped'] ) {
+				\WP_CLI::error( sprintf( '%s %d item(s) could not be put back.', $message, count( $result['skipped'] ) ) );
+			}
+			\WP_CLI::success( $message );
 			return;
 		}
 
@@ -687,7 +691,11 @@ final class Command {
 		foreach ( $result['skipped'] as $key => $reason ) {
 			\WP_CLI::warning( $key . ': ' . $reason );
 		}
-		\WP_CLI::success( sprintf( 'Undone: %s.', implode( ', ', $result['undone'] ) ) );
+		$message = sprintf( 'Undone: %s.', implode( ', ', $result['undone'] ) );
+		if ( $result['skipped'] ) {
+			\WP_CLI::error( sprintf( '%s %d item(s) could not be put back.', $message, count( $result['skipped'] ) ) );
+		}
+		\WP_CLI::success( $message );
 	}
 
 	/**
