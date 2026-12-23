@@ -150,6 +150,19 @@ class Merger {
 	 * @return array{item: array, backup: int, plan: array}|\WP_Error
 	 */
 	public function apply( array $item, array $choices, string $expected = '' ) {
+		return Locks::internal( fn() => $this->apply_now( $item, $choices, $expected ) );
+	}
+
+	/**
+	 * The work of apply(), run with the template locks set aside: this plugin's own writes are not what locks stop.
+	 *
+	 * @see self::apply()
+	 * @param array  $item Passed through.
+	 * @param array  $choices Passed through.
+	 * @param string $expected Passed through.
+	 * @return mixed
+	 */
+	private function apply_now( array $item, array $choices, string $expected = '' ) {
 		$plan = $this->plan( $item, $choices );
 		if ( is_wp_error( $plan ) ) {
 			return $plan;
@@ -228,6 +241,17 @@ class Merger {
 	 * @return int|\WP_Error The post ID.
 	 */
 	public function undo( array $backup ) {
+		return Locks::internal( fn() => $this->undo_now( $backup ) );
+	}
+
+	/**
+	 * The work of undo(), run with the template locks set aside: this plugin's own writes are not what locks stop.
+	 *
+	 * @see self::undo()
+	 * @param array $backup Passed through.
+	 * @return mixed
+	 */
+	private function undo_now( array $backup ) {
 		if ( $backup['undo_until'] <= time() ) {
 			return new \WP_Error( 'block_theme_ops_expired', __( 'This merge is too old to undo.', 'block-theme-ops' ) );
 		}

@@ -111,7 +111,7 @@ Locks stop Site Editor saves of templates that are deployed from your theme repo
 - Locks are enforced on the environments you tick, by the environment type Axle reports (`axle_environment_type`, which starts as `wp_get_environment_type()`). Staging Guard answers that filter on a copy it marks as staging, so a copy of production is free to edit even though core still says production there. Production only is the default. Set `WP_ENVIRONMENT_TYPE` in wp-config.php.
 - A **navigation menu** (`wp_navigation` post) that a locked template or part shows, directly or through a template part it includes, is locked with it: its REST route (`/wp/v2/navigation/<id>`) refuses writes and deletes with the same error, and the Site Editor shows the lock notice when the menu is open. Other menus stay open.
 - Nobody can override a lock by default. Turn the lock off on the Locks tab, or give a role the `block_theme_ops_lock_override_capability` capability. Managing locks needs `edit_theme_options` (`block_theme_ops_lock_capability`).
-- Reset, Import and Undo of this plugin write through PHP, not REST, so locks never block them. A lock stops new saves; a copy saved earlier stays until it is reset, and Site Health says so.
+- A write from PHP is refused too (`wp_insert_post()` and `wp_update_post()` return 0 or an error, WP-CLI prints the lock message), for the same items, so another plugin or `wp post update` cannot get round a lock. `block_theme_ops_lock_refuse_write` lets a trusted write through. Reset, Import, Merge and Undo of this plugin set the locks aside while they write, so locks never block them. A lock stops new saves; a copy saved earlier stays until it is reset, and Site Health says so.
 - It works next to Axle Read-Only Mode: a freeze refuses writes of every kind, a lock refuses these items only, and both answer with a clear error.
 
 ## Hooks
@@ -167,6 +167,8 @@ Locks stop Site Editor saves of templates that are deployed from your theme repo
 | `block_theme_ops_imported` | action | `( array $result, array $plan )`. Items were imported. `$result` has `backup`, `created`, `updated` and `notes` |
 | `block_theme_ops_import_undone` | action | `( array $result, array $backup )`. An import was undone. `undone` and `skipped` (key => reason) |
 | `block_theme_ops_locks_changed` | action | `( array $new, array $old )`. The locks changed |
+| `block_theme_ops_write_blocked` | action | `( string $key, array $postarr )`. A write of a locked item from PHP was refused |
+| `block_theme_ops_lock_refuse_write` | filter | `( bool $refuse, string $key, array $postarr )`. Return false to let a write of a locked item from PHP through. Default true |
 | `block_theme_ops_save_blocked` | action | `( string $key, WP_REST_Request $request )`. A save of a locked item was refused |
 
 ```php

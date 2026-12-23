@@ -146,6 +146,17 @@ class Operations {
 	 * @return array{item: array, backup: int}|\WP_Error
 	 */
 	public function reset( array $item ) {
+		return Locks::internal( fn() => $this->reset_now( $item ) );
+	}
+
+	/**
+	 * The work of reset(), run with the template locks set aside: this plugin's own writes are not what locks stop.
+	 *
+	 * @see self::reset()
+	 * @param array $item Passed through.
+	 * @return mixed
+	 */
+	private function reset_now( array $item ) {
 		if ( '' === $item['file'] ) {
 			return new \WP_Error( 'block_theme_ops_no_file', __( 'This item has no theme file to go back to. Export it instead.', 'block-theme-ops' ) );
 		}
@@ -236,6 +247,18 @@ class Operations {
 	 * @return int|\WP_Error The restored post ID.
 	 */
 	public function undo( int $backup_id, bool $check_caps = false ) {
+		return Locks::internal( fn() => $this->undo_now( $backup_id, $check_caps ) );
+	}
+
+	/**
+	 * The work of undo(), run with the template locks set aside: this plugin's own writes are not what locks stop.
+	 *
+	 * @see self::undo()
+	 * @param int  $backup_id Passed through.
+	 * @param bool $check_caps Passed through.
+	 * @return mixed
+	 */
+	private function undo_now( int $backup_id, bool $check_caps = false ) {
 		$backup = $this->backups->get( $backup_id );
 		if ( null === $backup ) {
 			return new \WP_Error( 'block_theme_ops_no_backup', __( 'That backup no longer exists.', 'block-theme-ops' ) );
