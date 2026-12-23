@@ -2082,6 +2082,7 @@ final class DriftPage implements Service {
 				}
 				/* translators: %s: list of items and reasons. */
 				$message .= ' ' . sprintf( __( 'Left alone: %s', 'block-theme-ops' ), implode( ' ', $list ) );
+				$message .= ' ' . __( 'The rest can still be undone.', 'block-theme-ops' );
 			}
 			$this->done( $result['skipped'] ? 'warning' : 'success', $message, array() );
 			return;
@@ -2275,6 +2276,9 @@ final class DriftPage implements Service {
 			}
 			/* translators: %s: list of items and reasons. */
 			$message .= ' ' . sprintf( __( 'Left alone: %s', 'block-theme-ops' ), implode( ' ', $list ) );
+		}
+		if ( $this->auto_merge->get( $id ) ) {
+			$message .= ' ' . __( 'The rest can still be undone.', 'block-theme-ops' );
 		}
 
 		$this->done( $result['skipped'] ? 'warning' : 'success', $message, array() );

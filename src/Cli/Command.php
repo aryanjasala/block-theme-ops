@@ -473,7 +473,7 @@ final class Command {
 		if ( 'import' === $result['kind'] ) {
 			$message = sprintf( 'Import undone: %s.', implode( ', ', $result['undone'] ) );
 			if ( $result['skipped'] ) {
-				\WP_CLI::error( sprintf( '%s %d item(s) could not be put back.', $message, count( $result['skipped'] ) ) );
+				\WP_CLI::error( sprintf( '%s %d item(s) could not be put back. The rest can still be undone with: wp block-theme-ops undo %d', $message, count( $result['skipped'] ), (int) $args[0] ) );
 			}
 			\WP_CLI::success( $message );
 			return;
@@ -693,7 +693,8 @@ final class Command {
 		}
 		$message = sprintf( 'Undone: %s.', implode( ', ', $result['undone'] ) );
 		if ( $result['skipped'] ) {
-			\WP_CLI::error( sprintf( '%s %d item(s) could not be put back.', $message, count( $result['skipped'] ) ) );
+			$rest = $this->auto_merge->get( (string) $args[0] ) ? ' The rest can still be undone with: wp block-theme-ops undo-auto-merge ' . $args[0] : '';
+			\WP_CLI::error( sprintf( '%s %d item(s) could not be put back.%s', $message, count( $result['skipped'] ), $rest ) );
 		}
 		\WP_CLI::success( $message );
 	}
