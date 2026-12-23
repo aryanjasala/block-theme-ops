@@ -132,7 +132,7 @@ final class AutoMergeTest extends PluginTestCase {
 
 		$this->assertSame( array( 'parts/header' ), $result['undone'] );
 		$this->assertSame( array( 'parts/footer' => 'Someone customized this item again.' ), $result['skipped'] );
-		$this->assertSame( array(), $this->options[ AutoMerge::OPTION ], 'The record is closed.' );
+		$this->assertSame( array( 'parts/footer' ), array_column( $this->options[ AutoMerge::OPTION ][0]['merged'], 'key' ), 'The record keeps what was left.' );
 	}
 
 	public function test_the_record_keeps_the_theme_that_undo_leaves_installed(): void {

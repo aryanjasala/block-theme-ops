@@ -74,7 +74,7 @@ Someone approved the new header on staging. Do not rebuild it by hand on the liv
 * On staging, Download zip. On the live site, open the Import tab and upload it. Nothing changes yet.
 * The preview says, for each template, template part and the global styles, whether it is new, changed, identical or for another theme. If the live site has its own change to the same item, it is flagged, left unticked and shown as a second diff.
 * Navigation menus are matched by slug, the staging address is rewritten to the live one, and media that is not in the live Media Library is listed instead of pointing at the wrong file.
-* Choose the items and import. Everything it overwrites is backed up, and one Undo puts it all back for 30 days.
+* Choose the items and import. Everything it overwrites is backed up, and one Undo puts it all back for 30 days. An item Undo has to leave alone stays in the backup, so you can try again.
 
 The zip is only read as text. Files with PHP tags, paths that leave the theme folder, symbolic links, anything that is not a template, a template part or theme.json, oversized files and zip bombs are skipped and listed. Nothing in the zip is run.
 

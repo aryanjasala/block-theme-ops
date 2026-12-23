@@ -263,7 +263,7 @@ final class AutoMerge implements Service {
 			'skipped' => $skipped,
 		);
 
-		$this->drop( $id );
+		$this->keep_skipped( $id, $skipped );
 
 		/**
 		 * Fires after the merges of one theme update are undone.
@@ -277,20 +277,30 @@ final class AutoMerge implements Service {
 	}
 
 	/**
-	 * Forgets a record.
+	 * Narrows a record to the items an undo left alone, and forgets it when there are none.
 	 *
-	 * @param string $id Record ID.
+	 * @param string                $id      Record ID.
+	 * @param array<string, string> $skipped Item key => reason.
 	 */
-	private function drop( string $id ): void {
-		$rest = array_values(
-			array_filter(
-				$this->records( false ),
-				static function ( array $record ) use ( $id ): bool {
-					return $record['id'] !== $id;
+	private function keep_skipped( string $id, array $skipped ): void {
+		$records = array();
+		foreach ( $this->records( false ) as $record ) {
+			if ( $record['id'] === $id ) {
+				$record['merged'] = array_values(
+					array_filter(
+						$record['merged'],
+						function ( array $entry ) use ( $skipped ): bool {
+							return isset( $skipped[ $entry['key'] ] ) && null !== $this->backups->get( (int) ( $entry['backup'] ?? 0 ) );
+						}
+					)
+				);
+				if ( ! $record['merged'] ) {
+					continue;
 				}
-			)
-		);
-		update_option( self::OPTION, $rest, false );
+			}
+			$records[] = $record;
+		}
+		update_option( self::OPTION, $records, false );
 	}
 
 	/**

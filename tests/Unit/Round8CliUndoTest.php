@@ -45,7 +45,7 @@ final class Round8CliUndoTest extends TestCase {
 				'skipped' => array( 'parts/footer' => 'Changed again.' ),
 			)
 		);
-		$this->expectExceptionMessage( '1 item(s) could not be put back.' );
+		$this->expectExceptionMessage( '1 item(s) could not be put back. The rest can still be undone with: wp block-theme-ops undo 5' );
 
 		$this->command( array( 'operations' => $operations ) )->undo( array( '5' ) );
 	}
@@ -73,7 +73,7 @@ final class Round8CliUndoTest extends TestCase {
 		$merger->shouldReceive( 'undo' )->andReturn( new \WP_Error( 'x', 'Changed again.' ), 11 );
 		$auto = new AutoMerge( new Settings(), $merger, $backups, new Themes() );
 
-		$this->expectExceptionMessage( '1 item(s) could not be put back.' );
+		$this->expectExceptionMessage( '1 item(s) could not be put back. The rest can still be undone with: wp block-theme-ops undo-auto-merge rec1' );
 
 		$this->command( array( 'auto_merge' => $auto ) )->undo_auto_merge( array( 'rec1' ) );
 	}
