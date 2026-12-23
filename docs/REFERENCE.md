@@ -61,7 +61,7 @@ In the Site Editor, opening such a template or part shows a notice with **See wh
 
 Off by default. Turn on **Merge a theme update into my changes by itself** on the Settings tab. Right after WordPress updates the active theme or its parent, every template and part the update left behind is merged the same way as the **Merge theme changes** button, but only when the merge has no conflict. An item with a conflict, with no snapshot to merge against, or past the limit is left alone and keeps its alert.
 
-Each merge keeps its own backup. The update also leaves one record, listed on the main screen under **Merged after a theme update** with the items it merged and the items it left for you. **Undo these merges** puts every merged item back as it was, and leaves alone an item someone changed again since. It does not undo the theme update itself. `wp block-theme-ops auto-merges` lists the records and `wp block-theme-ops undo-auto-merge <id>` does the same Undo. Global styles are not merged. The record needs the backups, so it goes when they expire (30 days by default).
+Each merge keeps its own backup. The update also leaves one record, listed on the main screen under **Merged after a theme update** with the items it merged and the items it left for you. **Undo these merges** puts every merged item back as it was, and leaves alone an item someone changed again since. Undo does not put the theme update back: the new theme files and styles stay, and templates you never edited keep showing the new version. WordPress keeps no copy of the old theme after an update that worked, so to go back, upload the old version's zip with **Upload Theme** and replace the installed one. `wp block-theme-ops auto-merges` lists the records and `wp block-theme-ops undo-auto-merge <id>` does the same Undo. Global styles are not merged. The record needs the backups, so it goes when they expire (30 days by default).
 
 ## Preview a theme update
 
@@ -207,7 +207,7 @@ Locks stop Site Editor saves of templates that are deployed from your theme repo
 | `block_theme_ops_auto_merge` | filter | `( bool $enabled )`. Whether a theme update is merged by itself. Default the setting on the Settings tab, off until turned on |
 | `block_theme_ops_auto_merge_limit` | filter | `( int $limit )`. How many items one update merges by itself, the rest wait for you. Default 100, between 1 and 500 |
 | `block_theme_ops_auto_merge_records` | filter | `( int $limit )`. How many update records with an Undo are kept. Default 10, between 1 and 100 |
-| `block_theme_ops_auto_merged` | action | `( array $record )`. A theme update was merged by itself: `id`, `time`, `theme`, `merged` (key, title, backup) and `left` (key, title, reason) |
+| `block_theme_ops_auto_merged` | action | `( array $record )`. A theme update was merged by itself: `id`, `time`, `theme`, `installed` (theme names and versions), `merged` (key, title, backup) and `left` (key, title, reason) |
 | `block_theme_ops_auto_merge_undone` | action | `( array $result, array $record )`. The merges of one update were undone. `undone` and `skipped` (key => reason) |
 | `block_theme_ops_capture_request` | filter | `( bool $keep, string $key, string $content )`. Return false to not keep a refused edit as a change request. Default true |
 | `block_theme_ops_request_limit` | filter | `( int $limit )`. How many change requests are kept, oldest dropped first. Default 20, between 1 and 100 |

@@ -140,11 +140,13 @@ final class AutoMerge implements Service {
 		}
 
 		$record = array(
-			'id'     => strtolower( wp_generate_password( 12, false, false ) ),
-			'time'   => time(),
-			'theme'  => $this->themes->stylesheet(),
-			'merged' => $merged,
-			'left'   => $left,
+			'id'        => strtolower( wp_generate_password( 12, false, false ) ),
+			'time'      => time(),
+			'theme'     => $this->themes->stylesheet(),
+			// What the update installed. Undo does not put the theme back, and the screen names what stays.
+			'installed' => $this->themes->installed(),
+			'merged'    => $merged,
+			'left'      => $left,
 		);
 
 		$all   = $this->records( false );
@@ -160,7 +162,7 @@ final class AutoMerge implements Service {
 		/**
 		 * Fires after a theme update was merged into customized templates by itself.
 		 *
-		 * @param array $record id, time, theme, `merged` (key, title, backup) and `left` (key, title, reason).
+		 * @param array $record id, time, theme, installed, `merged` (key, title, backup) and `left` (key, title, reason).
 		 */
 		do_action( 'block_theme_ops_auto_merged', $record );
 
@@ -181,11 +183,12 @@ final class AutoMerge implements Service {
 				continue;
 			}
 			$record = array(
-				'id'     => (string) $record['id'],
-				'time'   => (int) ( $record['time'] ?? 0 ),
-				'theme'  => (string) ( $record['theme'] ?? '' ),
-				'merged' => array_values( array_filter( (array) ( $record['merged'] ?? array() ), 'is_array' ) ),
-				'left'   => array_values( array_filter( (array) ( $record['left'] ?? array() ), 'is_array' ) ),
+				'installed' => (string) ( $record['installed'] ?? '' ),
+				'id'        => (string) $record['id'],
+				'time'      => (int) ( $record['time'] ?? 0 ),
+				'theme'     => (string) ( $record['theme'] ?? '' ),
+				'merged'    => array_values( array_filter( (array) ( $record['merged'] ?? array() ), 'is_array' ) ),
+				'left'      => array_values( array_filter( (array) ( $record['left'] ?? array() ), 'is_array' ) ),
 			);
 			if ( $live ) {
 				$record['merged'] = array_values(

@@ -80,7 +80,7 @@ The zip is only read as text. Files with PHP tags, paths that leave the theme fo
 
 = Merge a theme update by itself =
 
-Off until you turn it on under Settings. Right after WordPress updates the theme, the templates and parts you changed get the theme's new blocks and keep yours, when the merge has no conflict. Items where both changed the same block are left for you. Each merge keeps a backup, and one Undo on the main screen puts every merged item back. It does not undo the theme update itself.
+Off until you turn it on under Settings. Right after WordPress updates the theme, the templates and parts you changed get the theme's new blocks and keep yours, when the merge has no conflict. Items where both changed the same block are left for you. Each merge keeps a backup, and one Undo on the main screen puts every merged item back. It does not undo the theme update itself: the new theme files stay, and the screen says so next to the button.
 
 = Lock templates that belong to Git =
 

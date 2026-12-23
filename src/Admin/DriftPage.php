@@ -1620,6 +1620,14 @@ final class DriftPage implements Service {
 						echo wp_kses( sprintf( esc_html( _n( '%1$s, after the update of %2$s: %3$d item merged.', '%1$s, after the update of %2$s: %3$d items merged.', count( $record['merged'] ), 'block-theme-ops' ) ), AxleUi::relative_time( $record['time'] ), '<code dir="ltr">' . esc_html( $record['theme'] ) . '</code>', count( $record['merged'] ) ), self::time_tags() );
 						?>
 					</p>
+					<?php if ( '' !== $record['installed'] ) : ?>
+						<p class="bto-auto-installed">
+							<?php
+							/* translators: %s: theme names and versions. */
+							echo esc_html( sprintf( __( 'Theme after that update: %s.', 'block-theme-ops' ), $record['installed'] ) );
+							?>
+						</p>
+					<?php endif; ?>
 					<ul class="bto-list">
 						<?php foreach ( $record['merged'] as $entry ) : ?>
 							<li><?php echo esc_html( $entry['title'] ); ?> <code dir="ltr"><?php echo esc_html( $entry['key'] ); ?></code></li>
@@ -1640,7 +1648,8 @@ final class DriftPage implements Service {
 					</form>
 				</div>
 			<?php endforeach; ?>
-			<p class="description"><?php esc_html_e( 'Undo puts the items back as they were before the merge. It does not undo the theme update itself.', 'block-theme-ops' ); ?></p>
+			<p class="description"><strong><?php esc_html_e( 'Undo puts back:', 'block-theme-ops' ); ?></strong> <?php esc_html_e( 'your copy of each merged item listed above, as it was before the merge.', 'block-theme-ops' ); ?></p>
+			<p class="description"><strong><?php esc_html_e( 'Undo does not put back:', 'block-theme-ops' ); ?></strong> <?php esc_html_e( 'the theme update. The new theme files and styles stay, and templates you never edited keep showing the new version. To go back to the old theme, upload its zip with Upload Theme under Appearance > Themes and choose to replace the installed one.', 'block-theme-ops' ); ?></p>
 		</section>
 		<?php
 	}
@@ -2269,6 +2278,7 @@ final class DriftPage implements Service {
 			_n( 'Merge undone. %d item is back as it was.', 'Merges undone. %d items are back as they were.', count( $result['undone'] ), 'block-theme-ops' ),
 			count( $result['undone'] )
 		);
+		$message .= ' ' . __( 'The theme update itself was not undone: the new theme files stay.', 'block-theme-ops' );
 		if ( $result['skipped'] ) {
 			$list = array();
 			foreach ( $result['skipped'] as $key => $reason ) {
