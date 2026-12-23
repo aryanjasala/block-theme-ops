@@ -122,7 +122,7 @@ Right after WordPress updates the active theme, and once a day for deploys throu
 
 = For AI agents =
 
-On WordPress 6.9 and later the plugin registers abilities for the drift report, the diff of one item, reset, export, import (preview and apply), undo, the preview of a waiting theme update and locks, so agents can use them through the MCP adapter. Each one also checks the capability of the post it touches.
+On WordPress 6.9 and later the plugin registers read-only abilities for the drift report, the diff of one item, the merge preview, the preview of a waiting theme update, the export, the import preview and the locks, so agents can use them through the MCP adapter. None of them changes the site. Each one also checks the capability of the post it touches.
 
 == External services ==
 

@@ -579,15 +579,16 @@ test.describe( 'Block Theme Ops', () => {
 		expect( wp( 'post', 'list', '--post_type=wp_template_part', '--format=count' ) ).toBe( '0' );
 	} );
 
-	test( 'abilities report, diff, export and reset (WordPress 6.9+)', async ( { page, rest } ) => {
+	test( 'abilities report, diff and export, and none changes the site (WordPress 6.9+)', async ( { page, rest } ) => {
 		test.skip( '1' !== wpEval( "echo function_exists( 'wp_register_ability' ) ? 1 : 0;" ), 'The Abilities API arrived in WordPress 6.9.' );
 		const id = await customize( rest, 'template-parts', 'header', editedHeader() );
 		editThemeFile( 'parts/header.html', ...HEADER_DEPLOY );
 
 		const listed = await rest( 'GET', '/wp-abilities/v1/abilities?category=block-theme-ops' );
-		expect( listed.body.map( ( ability ) => ability.name ).sort() ).toEqual( [ 'block-theme-ops/apply-import', 'block-theme-ops/export-changes', 'block-theme-ops/get-drift-report', 'block-theme-ops/get-item-diff', 'block-theme-ops/get-locks', 'block-theme-ops/merge-theme-update', 'block-theme-ops/preview-import', 'block-theme-ops/preview-merge', 'block-theme-ops/preview-theme-update', 'block-theme-ops/reset-to-theme', 'block-theme-ops/set-locks', 'block-theme-ops/undo-change' ] );
-		const reset = listed.body.find( ( ability ) => 'block-theme-ops/reset-to-theme' === ability.name );
-		expect( reset.meta.annotations ).toMatchObject( { readonly: false, destructive: true } );
+		expect( listed.body.map( ( ability ) => ability.name ).sort() ).toEqual( [ 'block-theme-ops/export-changes', 'block-theme-ops/get-drift-report', 'block-theme-ops/get-item-diff', 'block-theme-ops/get-locks', 'block-theme-ops/preview-import', 'block-theme-ops/preview-merge', 'block-theme-ops/preview-theme-update' ] );
+		for ( const ability of listed.body ) {
+			expect( ability.meta.annotations ).toMatchObject( { readonly: true } );
+		}
 
 		const report = await rest( 'GET', '/wp-abilities/v1/abilities/block-theme-ops/get-drift-report/run?input[status]=theme-changed' );
 		expect( report.status ).toBe( 200 );
@@ -601,9 +602,8 @@ test.describe( 'Block Theme Ops', () => {
 		expect( Object.keys( exported.body.files ) ).toEqual( [ 'parts/header.html' ] );
 		expect( exported.body.files[ 'parts/header.html' ] ).toContain( 'and coffee' );
 
-		const done = await rest( 'POST', '/wp-abilities/v1/abilities/block-theme-ops/reset-to-theme/run', { input: { item: String( id ) } } );
-		expect( done.status ).toBe( 200 );
-		expect( done.body.reset ).toEqual( [ { key: 'parts/header', backup_id: expect.any( Number ) } ] );
+		expect( wp( 'post', 'list', '--post_type=wp_template_part', '--format=count' ) ).toBe( '1' );
+		wp( 'block-theme-ops', 'reset', 'parts/header', '--yes', '--user=admin' );
 		expect( wp( 'post', 'list', '--post_type=wp_template_part', '--format=count' ) ).toBe( '0' );
 
 		await page.goto( `${ PAGE }` );

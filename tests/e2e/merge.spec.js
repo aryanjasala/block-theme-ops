@@ -130,7 +130,7 @@ test.describe( 'Block Theme Ops merge', () => {
 		expect( () => wp( 'block-theme-ops', 'merge', 'parts/header', '--yes' ) ).toThrow( /nothing to merge/ );
 	} );
 
-	test( 'the merge abilities preview, merge and undo (WordPress 6.9+)', async ( { rest } ) => {
+	test( 'the merge ability previews only (WordPress 6.9+)', async ( { rest } ) => {
 		test.skip( '1' !== wpEval( "echo function_exists( 'wp_register_ability' ) ? 1 : 0;" ), 'The Abilities API arrived in WordPress 6.9.' );
 		await customize( rest, 'template-parts', 'header', editedHeader() );
 
@@ -140,11 +140,7 @@ test.describe( 'Block Theme Ops merge', () => {
 		editThemeFile( 'parts/header.html', ...NAV_DEPLOY );
 		const planned = await rest( 'GET', '/wp-abilities/v1/abilities/block-theme-ops/preview-merge/run?input[item]=parts/header' );
 		expect( planned.body ).toMatchObject( { can_merge: true, resolved: true, applied: [ { action: 'added', name: 'core/navigation' } ] } );
-		const merged = await rest( 'POST', '/wp-abilities/v1/abilities/block-theme-ops/merge-theme-update/run', { input: { item: 'parts/header' } } );
-		expect( merged.status ).toBe( 200 );
-		expect( merged.body.backup_id ).toBeGreaterThan( 0 );
-		const undone = await rest( 'POST', '/wp-abilities/v1/abilities/block-theme-ops/undo-change/run', { input: { backup_id: merged.body.backup_id } } );
-		expect( undone.body ).toMatchObject( { kind: 'merge', undone: [ 'parts/header' ] } );
+		expect( ( await rest( 'POST', '/wp-abilities/v1/abilities/block-theme-ops/merge-theme-update/run', { input: { item: 'parts/header' } } ) ).status ).toBe( 404 );
 	} );
 
 	test( 'the drift route answers editors with nothing, and admins with what changed', async ( { rest, browser } ) => {

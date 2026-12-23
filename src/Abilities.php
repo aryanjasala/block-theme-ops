@@ -1,6 +1,6 @@
 <?php
 /**
- * Abilities: the drift report, diffs, reset and export for AI agents and other Abilities API clients.
+ * Abilities: read-only drift report, diffs, previews and export for AI agents and other Abilities API clients.
  *
  * @package AryanX\Axle\BlockThemeOps
  */
@@ -25,13 +25,6 @@ final class Abilities implements Service {
 	 * @var Drift
 	 */
 	private Drift $drift;
-
-	/**
-	 * Reset, undo and keep.
-	 *
-	 * @var Operations
-	 */
-	private Operations $operations;
 
 	/**
 	 * Export.
@@ -72,21 +65,19 @@ final class Abilities implements Service {
 	 * Sets up the abilities.
 	 *
 	 * @param Drift         $drift      Inventory.
-	 * @param Operations    $operations Reset, undo and keep.
 	 * @param Exporter      $exporter   Export.
 	 * @param Importer      $importer   Import.
 	 * @param Locks         $locks      Locks.
 	 * @param Merger        $merger     Merges.
 	 * @param UpdatePreview $updates Preview of a waiting theme update.
 	 */
-	public function __construct( Drift $drift, Operations $operations, Exporter $exporter, Importer $importer, Locks $locks, Merger $merger, UpdatePreview $updates ) {
-		$this->drift      = $drift;
-		$this->operations = $operations;
-		$this->exporter   = $exporter;
-		$this->importer   = $importer;
-		$this->locks      = $locks;
-		$this->merger     = $merger;
-		$this->updates    = $updates;
+	public function __construct( Drift $drift, Exporter $exporter, Importer $importer, Locks $locks, Merger $merger, UpdatePreview $updates ) {
+		$this->drift    = $drift;
+		$this->exporter = $exporter;
+		$this->importer = $importer;
+		$this->locks    = $locks;
+		$this->merger   = $merger;
+		$this->updates  = $updates;
 	}
 
 	/**
@@ -113,15 +104,14 @@ final class Abilities implements Service {
 			self::CATEGORY,
 			array(
 				'label'       => __( 'Block Theme Ops', 'block-theme-ops' ),
-				'description' => __( 'Find Site Editor changes that override theme files, compare them, reset them and export them as theme files.', 'block-theme-ops' ),
+				'description' => __( 'Find Site Editor changes that override theme files, compare them, preview merges and imports, and export them as theme files.', 'block-theme-ops' ),
 			)
 		);
 	}
 
 	/**
-	 * Registers the abilities: read the drift report and the diff of one item,
-	 * reset to the theme file, preview and merge a theme update, export changes,
-	 * preview and apply an import, undo a change, and read and set the locks.
+	 * Registers the read-only abilities: the drift report and the diff of one item,
+	 * the merge and theme update previews, the export, the import preview and the locks.
 	 */
 	public function register_abilities(): void {
 		$permission = static function (): bool {
@@ -219,49 +209,6 @@ final class Abilities implements Service {
 			)
 		);
 
-		$this->ability(
-			'reset-to-theme',
-			__( 'Reset to the theme file', 'block-theme-ops' ),
-			__( 'Throws away the database copy of one item, or of every identical item, so the site uses the theme file again. A backup is kept and the reset can be undone from Appearance > Block Theme Ops > Backups for 30 days.', 'block-theme-ops' ),
-			array(
-				'type'                 => 'object',
-				'properties'           => array(
-					'item'      => $ref,
-					'identical' => array(
-						'type'        => 'boolean',
-						'description' => __( 'Reset every item whose database copy matches its theme file, instead of one item.', 'block-theme-ops' ),
-					),
-				),
-				'additionalProperties' => false,
-			),
-			array(
-				'type'       => 'object',
-				'properties' => array(
-					'reset'      => array(
-						'type'  => 'array',
-						'items' => array(
-							'type'       => 'object',
-							'properties' => array(
-								'key'       => array( 'type' => 'string' ),
-								'backup_id' => array( 'type' => 'integer' ),
-							),
-						),
-					),
-					'undo_until' => array(
-						'type'        => 'string',
-						'description' => 'ISO 8601, UTC.',
-					),
-				),
-			),
-			array( $this, 'reset_to_theme' ),
-			$permission,
-			array(
-				'readonly'    => false,
-				'destructive' => true,
-				'idempotent'  => false,
-			)
-		);
-
 		$choices_input = array(
 			'type'                 => 'object',
 			'description'          => __( 'A choice for each conflict, by conflict ID from preview-merge: ours keeps this site\'s version, theirs takes the theme\'s.', 'block-theme-ops' ),
@@ -310,43 +257,6 @@ final class Abilities implements Service {
 		);
 
 		$this->ability(
-			'merge-theme-update',
-			__( 'Merge a theme update into a customized template', 'block-theme-ops' ),
-			__( 'Saves the block-level merge of the theme file now into this site\'s copy of a template or part, keeping the site\'s changes. Every conflict needs a choice first. A backup is kept and the merge can be undone with undo-change.', 'block-theme-ops' ),
-			array(
-				'type'                 => 'object',
-				'properties'           => array(
-					'item'    => $ref,
-					'choices' => $choices_input,
-				),
-				'required'             => array( 'item' ),
-				'additionalProperties' => false,
-			),
-			array(
-				'type'       => 'object',
-				'properties' => array(
-					'key'        => array( 'type' => 'string' ),
-					'backup_id'  => array( 'type' => 'integer' ),
-					'applied'    => array(
-						'type'  => 'array',
-						'items' => array( 'type' => 'object' ),
-					),
-					'undo_until' => array(
-						'type'        => 'string',
-						'description' => 'ISO 8601, UTC.',
-					),
-				),
-			),
-			array( $this, 'merge_theme_update' ),
-			$permission,
-			array(
-				'readonly'    => false,
-				'destructive' => true,
-				'idempotent'  => false,
-			)
-		);
-
-		$this->ability(
 			'export-changes',
 			__( 'Export changes as theme files', 'block-theme-ops' ),
 			__( 'Returns Site Editor changes as theme files (templates/*.html, parts/*.html, theme.json), by path inside the theme, ready to commit. Changes nothing on the site.', 'block-theme-ops' ),
@@ -382,9 +292,6 @@ final class Abilities implements Service {
 
 		$import_permission = static function (): bool {
 			return current_user_can( Importer::capability() );
-		};
-		$lock_permission   = static function (): bool {
-			return current_user_can( Locks::capability() );
 		};
 		$zip_input         = array(
 			'type'        => 'string',
@@ -439,93 +346,6 @@ final class Abilities implements Service {
 		);
 
 		$this->ability(
-			'apply-import',
-			__( 'Import Site Editor changes', 'block-theme-ops' ),
-			__( 'Writes the new and changed items of a zip into this site\'s database, with navigation menus mapped by slug and the site address rewritten. Everything it overwrites is backed up and one Undo brings it back for 30 days. Preview first.', 'block-theme-ops' ),
-			array(
-				'type'                 => 'object',
-				'properties'           => array(
-					'zip'           => $zip_input,
-					'items'         => array(
-						'type'        => 'array',
-						'items'       => array( 'type' => 'string' ),
-						'description' => __( 'Item keys to import, such as parts/header or styles. Default: every new item and every changed item that this site has not customized.', 'block-theme-ops' ),
-					),
-					'all'           => array(
-						'type'        => 'boolean',
-						'description' => __( 'With no items given, also import the items this site customized itself.', 'block-theme-ops' ),
-					),
-					'confirm_theme' => array(
-						'type'        => 'boolean',
-						'description' => __( 'Required when the zip is for a child or parent of the active theme.', 'block-theme-ops' ),
-					),
-				),
-				'required'             => array( 'zip' ),
-				'additionalProperties' => false,
-			),
-			array(
-				'type'       => 'object',
-				'properties' => array(
-					'backup_id'  => array( 'type' => 'integer' ),
-					'created'    => array(
-						'type'  => 'array',
-						'items' => array( 'type' => 'string' ),
-					),
-					'updated'    => array(
-						'type'  => 'array',
-						'items' => array( 'type' => 'string' ),
-					),
-					'undo_until' => array(
-						'type'        => 'string',
-						'description' => 'ISO 8601, UTC.',
-					),
-				),
-			),
-			array( $this, 'apply_import' ),
-			$import_permission,
-			array(
-				'readonly'    => false,
-				'destructive' => true,
-				'idempotent'  => false,
-			)
-		);
-
-		$this->ability(
-			'undo-change',
-			__( 'Undo a reset, a merge or an import', 'block-theme-ops' ),
-			__( 'Brings back what a reset, a merge or an import changed, from its backup. An item that was changed again since is left alone and listed.', 'block-theme-ops' ),
-			array(
-				'type'                 => 'object',
-				'properties'           => array(
-					'backup_id' => array(
-						'type'        => 'integer',
-						'description' => __( 'Backup ID, from the reset, merge or import result.', 'block-theme-ops' ),
-					),
-				),
-				'required'             => array( 'backup_id' ),
-				'additionalProperties' => false,
-			),
-			array(
-				'type'       => 'object',
-				'properties' => array(
-					'kind'    => array( 'type' => 'string' ),
-					'undone'  => array(
-						'type'  => 'array',
-						'items' => array( 'type' => 'string' ),
-					),
-					'skipped' => array( 'type' => 'object' ),
-				),
-			),
-			array( $this, 'undo_change' ),
-			$import_permission,
-			array(
-				'readonly'    => false,
-				'destructive' => true,
-				'idempotent'  => false,
-			)
-		);
-
-		$this->ability(
 			'preview-theme-update',
 			__( 'Preview a waiting theme update', 'block-theme-ops' ),
 			__( 'For the active theme or its parent, when WordPress has an update waiting: reads the template files in the update package without installing it, and says for each Site Editor change whether the update would be hidden by it, whether a merge would run clean or ask for choices. Downloads the package into the temporary folder and deletes it. Changes nothing on the site.', 'block-theme-ops' ),
@@ -576,48 +396,6 @@ final class Abilities implements Service {
 			array(
 				'readonly'   => true,
 				'idempotent' => true,
-			)
-		);
-
-		$this->ability(
-			'set-locks',
-			__( 'Lock or unlock templates', 'block-theme-ops' ),
-			__( 'Locks or unlocks items so they cannot be saved from the Site Editor or the REST API. Does not delete anything and does not block reset or import.', 'block-theme-ops' ),
-			array(
-				'type'                 => 'object',
-				'properties'           => array(
-					'lock'         => array(
-						'type'        => 'array',
-						'items'       => array( 'type' => 'string' ),
-						'description' => __( 'Item keys to lock: templates/<slug>, parts/<slug> or styles.', 'block-theme-ops' ),
-					),
-					'unlock'       => array(
-						'type'  => 'array',
-						'items' => array( 'type' => 'string' ),
-					),
-					'all'          => array(
-						'type'        => 'boolean',
-						'description' => __( 'Lock everything that comes from the theme files.', 'block-theme-ops' ),
-					),
-					'environments' => array(
-						'type'        => 'array',
-						'items'       => array(
-							'type' => 'string',
-							'enum' => Locks::ENVIRONMENTS,
-						),
-						'description' => __( 'Environment types where the locks are enforced.', 'block-theme-ops' ),
-					),
-				),
-				'additionalProperties' => false,
-				'default'              => array(),
-			),
-			self::locks_schema(),
-			array( $this, 'set_locks' ),
-			$lock_permission,
-			array(
-				'readonly'    => false,
-				'destructive' => false,
-				'idempotent'  => true,
 			)
 		);
 	}
@@ -707,45 +485,6 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Ability: resets one item, or every identical one.
-	 *
-	 * @param array|null $input Ability input.
-	 * @return array|\WP_Error
-	 */
-	public function reset_to_theme( $input = null ) {
-		$input = (array) $input;
-		$reset = array();
-
-		if ( ! empty( $input['identical'] ) ) {
-			foreach ( $this->operations->reset_identical( array( self::class, 'can_touch' ) )['reset'] as $done ) {
-				$reset[] = array(
-					'key'       => (string) $done['item']['key'],
-					'backup_id' => (int) $done['backup'],
-				);
-			}
-		} else {
-			$item = $this->drift->get( (string) ( $input['item'] ?? '' ) );
-			if ( null === $item || ! self::can_touch( $item ) ) {
-				return new \WP_Error( 'block_theme_ops_not_found', __( 'No Site Editor change of the active theme matches that item.', 'block-theme-ops' ) );
-			}
-
-			$done = $this->operations->reset( $item );
-			if ( is_wp_error( $done ) ) {
-				return $done;
-			}
-			$reset[] = array(
-				'key'       => (string) $item['key'],
-				'backup_id' => (int) $done['backup'],
-			);
-		}
-
-		return array(
-			'reset'      => $reset,
-			'undo_until' => gmdate( 'c', time() + Backups::days() * DAY_IN_SECONDS ),
-		);
-	}
-
-	/**
 	 * Ability: the merge of a theme update, without writing.
 	 *
 	 * @param array|null $input Ability input.
@@ -795,32 +534,6 @@ final class Abilities implements Service {
 				$plan['conflicts']
 			),
 			'merged'    => $plan['markup'],
-		);
-	}
-
-	/**
-	 * Ability: merges a theme update into a customized item.
-	 *
-	 * @param array|null $input Ability input.
-	 * @return array|\WP_Error
-	 */
-	public function merge_theme_update( $input = null ) {
-		$input = (array) $input;
-		$item  = $this->drift->get( (string) ( $input['item'] ?? '' ) );
-		if ( null === $item || ! self::can_touch( $item ) ) {
-			return new \WP_Error( 'block_theme_ops_not_found', __( 'No Site Editor change of the active theme matches that item.', 'block-theme-ops' ) );
-		}
-
-		$done = $this->merger->apply( $item, self::choices_of( $input ) );
-		if ( is_wp_error( $done ) ) {
-			return $done;
-		}
-
-		return array(
-			'key'        => (string) $item['key'],
-			'backup_id'  => (int) $done['backup'],
-			'applied'    => $done['plan']['applied'],
-			'undo_until' => gmdate( 'c', time() + Backups::days() * DAY_IN_SECONDS ),
 		);
 	}
 
@@ -905,92 +618,11 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Ability: imports a zip.
-	 *
-	 * @param array|null $input Ability input.
-	 * @return array|\WP_Error
-	 */
-	public function apply_import( $input = null ) {
-		$input   = (array) $input;
-		$payload = $this->payload_of( $input );
-		if ( is_wp_error( $payload ) ) {
-			return $payload;
-		}
-
-		$result = $this->importer->apply(
-			$payload,
-			array_map( 'strval', (array) ( $input['items'] ?? array() ) ),
-			array(
-				'confirm_theme' => ! empty( $input['confirm_theme'] ),
-				'all'           => ! empty( $input['all'] ),
-				'check_caps'    => true,
-			)
-		);
-		if ( is_wp_error( $result ) ) {
-			return $result;
-		}
-
-		return array(
-			'backup_id'  => $result['backup'],
-			'created'    => $result['created'],
-			'updated'    => $result['updated'],
-			'undo_until' => gmdate( 'c', time() + Backups::days() * DAY_IN_SECONDS ),
-		);
-	}
-
-	/**
-	 * Ability: undoes a reset or an import.
-	 *
-	 * @param array|null $input Ability input.
-	 * @return array|\WP_Error
-	 */
-	public function undo_change( $input = null ) {
-		$result = $this->operations->undo_change( (int) ( ( (array) $input )['backup_id'] ?? 0 ), true );
-		if ( is_wp_error( $result ) ) {
-			return $result;
-		}
-
-		return array(
-			'kind'    => $result['kind'],
-			'undone'  => $result['undone'],
-			'skipped' => $result['skipped'] ? $result['skipped'] : new \stdClass(),
-		);
-	}
-
-	/**
 	 * Ability: the locks.
 	 *
 	 * @return array
 	 */
 	public function get_locks(): array {
-		return $this->locks_report();
-	}
-
-	/**
-	 * Ability: changes the locks.
-	 *
-	 * @param array|null $input Ability input.
-	 * @return array
-	 */
-	public function set_locks( $input = null ): array {
-		$input = (array) $input;
-		if ( ! empty( $input['lock'] ) ) {
-			$this->locks->set_items( array_map( 'strval', (array) $input['lock'] ), true );
-		}
-		if ( ! empty( $input['unlock'] ) ) {
-			$this->locks->set_items( array_map( 'strval', (array) $input['unlock'] ), false );
-		}
-		$changes = array();
-		if ( array_key_exists( 'all', $input ) ) {
-			$changes['all'] = (bool) $input['all'];
-		}
-		if ( isset( $input['environments'] ) ) {
-			$changes['environments'] = (array) $input['environments'];
-		}
-		if ( $changes ) {
-			$this->locks->update( $changes );
-		}
-
 		return $this->locks_report();
 	}
 

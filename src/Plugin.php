@@ -252,7 +252,7 @@ final class Plugin {
 			new Notice( $this->drift, $this->alerts ),
 			new SiteHealth( $this->drift, $this->locks ),
 			new Privacy( $this->requests ),
-			new Abilities( $this->drift, $this->operations, $this->exporter, $this->importer, $this->locks, $this->merger, $this->updates ),
+			new Abilities( $this->drift, $this->exporter, $this->importer, $this->locks, $this->merger, $this->updates ),
 		);
 
 		add_action( 'admin_init', array( $this->settings, 'protect_token' ) );

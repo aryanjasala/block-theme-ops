@@ -170,7 +170,7 @@ Locks stop Site Editor saves of templates that are deployed from your theme repo
 | `block_theme_ops_pr_body` | filter | `( string $body, array[] $items, array $files )`. Pull request description, in Markdown |
 | `block_theme_ops_branch_name` | filter | `( string $branch, array[] $items )`. The new branch. Names Git would refuse fall back to the default |
 | `block_theme_ops_git_provider` | filter | `( Provider $provider, Settings $settings )`. Another Git host. Return an `AryanX\Axle\BlockThemeOps\Git\Provider` |
-| `block_theme_ops_import_capability` | filter | `( string $capability )`. Who may import, here and in abilities. Default the Block Theme Ops capability. Each item is also checked against its post |
+| `block_theme_ops_import_capability` | filter | `( string $capability )`. Who may import, and preview an import in abilities. Default the Block Theme Ops capability. Each item is also checked against its post |
 | `block_theme_ops_import_max_files` | filter | `( int $files )`. Most files in an imported zip. Default 200, kept between 1 and 2000 |
 | `block_theme_ops_import_max_file_size` | filter | `( int $bytes )`. Largest file in the zip once unpacked. Default 1 MiB, kept between 1 KiB and 16 MiB |
 | `block_theme_ops_import_max_size` | filter | `( int $bytes )`. Most the files add up to. Default 4 MiB, kept between 1 KiB and 64 MiB |
@@ -258,7 +258,7 @@ In the Site Editor:
 
 ## Abilities
 
-On WordPress 6.9 and later, Block Theme Ops registers [abilities](https://developer.wordpress.org/apis/abilities/), which AI agents find and run through the [MCP adapter](https://github.com/WordPress/mcp-adapter) and anything else through the REST API under `/wp-abilities/v1/`. Each one is marked public, which the MCP adapter needs before it lists an ability. The drift, diff, reset and export abilities need the Block Theme Ops capability, and also the edit capability of each post they touch. Import needs the import capability, and locks need the lock capability.
+On WordPress 6.9 and later, Block Theme Ops registers [abilities](https://developer.wordpress.org/apis/abilities/), which AI agents find and run through the [MCP adapter](https://github.com/WordPress/mcp-adapter) and anything else through the REST API under `/wp-abilities/v1/`. Each one is marked public, which the MCP adapter needs before it lists an ability. Every ability only reads: none changes the site. Resets, merges, imports, undo and locks are done on the screen, with WP-CLI or through your own code. The drift, diff, merge preview, update preview and export abilities need the Block Theme Ops capability, and also the edit capability of each post they touch. The import preview needs the import capability.
 
 | Ability | Does |
 | --- | --- |
@@ -266,14 +266,9 @@ On WordPress 6.9 and later, Block Theme Ops registers [abilities](https://develo
 | `block-theme-ops/get-item-diff` | Read-only. The three versions of one `item` and unified diffs: `reset` (file now to database), `theme_changes` (snapshot to file now) and `customization` (snapshot to database) |
 | `block-theme-ops/preview-merge` | Read-only. For one `item` whose theme file changed after it was customized: the changes that merge on their own, the conflicts that need a choice (pass `choices`, conflict ID to `ours` or `theirs`) and the merged markup. Changes nothing |
 | `block-theme-ops/preview-theme-update` | Read-only. For the active theme or its parent, when an update is waiting: downloads the package into the temporary folder, reads its templates, parts and theme.json, and says for each Site Editor change you may edit whether the update merges cleanly, needs choices or cannot merge. Installs nothing |
-| `block-theme-ops/merge-theme-update` | Destructive. Saves that merge after a backup. Every conflict needs a choice in `choices`. Returns the backup ID and when the undo window ends |
 | `block-theme-ops/export-changes` | Read-only. The theme files for `items`, by path. Default: every item that is not identical |
-| `block-theme-ops/reset-to-theme` | Destructive. Resets one `item`, or every identical one with `identical: true`, keeping backups. Returns the backup IDs and when the undo window ends |
 | `block-theme-ops/preview-import` | Read-only. Reads a `zip` (base64) and says what an import would change: each item is new, changed, identical or for another theme, with the navigation menus and media this site lacks. Changes nothing |
-| `block-theme-ops/apply-import` | Destructive. Imports the `zip` (base64), the keys in `items` or, with none, every new item and every changed item this site has not customized (`all` adds the customized ones), with `confirm_theme` for a child or parent theme. Returns the backup ID and when the undo window ends |
-| `block-theme-ops/undo-change` | Destructive. Undoes a reset, a merge or an import from its `backup_id` |
 | `block-theme-ops/get-locks` | Read-only. What is locked, where it is enforced, and whether it is enforced on this site |
-| `block-theme-ops/set-locks` | Changes the locks, nothing else (idempotent, not destructive). Input: `lock`, `unlock`, `all`, `environments`. Needs the lock capability |
 
 An `item` is a post ID, `templates/<slug>`, `parts/<slug>`, `styles` or a bare slug.
 
